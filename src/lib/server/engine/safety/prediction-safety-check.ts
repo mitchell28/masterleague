@@ -2,6 +2,7 @@ import { db } from '$lib/server/db/index';
 import { fixtures, predictions } from '$lib/server/db/schema';
 import { eq, and, isNotNull, isNull, or, gte } from 'drizzle-orm';
 import { calculatePredictionPoints } from '$lib/server/engine/shared/utils';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 /**
  * Safety check to find and fix predictions that weren't processed
@@ -9,7 +10,7 @@ import { calculatePredictionPoints } from '$lib/server/engine/shared/utils';
  */
 export async function fixUnprocessedPredictions(
 	daysBack: number = 7,
-	season: string = '2026-27'
+	season: string = CURRENT_SEASON
 ): Promise<{
 	success: boolean;
 	fixturesChecked: number;

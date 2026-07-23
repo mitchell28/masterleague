@@ -4,6 +4,7 @@ import { fixtures, predictions, leagueTable } from '$lib/server/db/schema.js';
 import { eq, and, inArray } from 'drizzle-orm';
 import { calculatePredictionPoints } from '$lib/server/engine/shared/utils.js';
 import { randomUUID } from 'crypto';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 interface RecalculationResult {
 	success: boolean;
@@ -143,7 +144,7 @@ export async function POST() {
 
 		// Get the current season from finished fixtures (use the most recent season)
 		const seasons = [...new Set(finishedFixtures.map((f) => f.season).filter(Boolean))];
-		const currentSeason = seasons.length > 0 ? seasons.sort().pop()! : '2026-27'; // Fallback to current season
+		const currentSeason = seasons.length > 0 ? seasons.sort().pop()! : CURRENT_SEASON; // Fallback to current season
 
 		for (const [organizationId, orgUsers] of userStatsMap) {
 			for (const [userId, stats] of orgUsers) {

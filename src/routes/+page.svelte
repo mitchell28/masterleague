@@ -6,30 +6,50 @@
 		TrendingUp,
 		Trophy,
 		Users,
-		Zap,
-		ClipboardList
+		ClipboardList,
+		Calendar
 	} from '@lucide/svelte';
 
 	let { data } = $props();
 
 	let user = $derived(page.data.user);
-	let topThree = $derived(data.topThree ?? []);
 	let totalPredictions = $derived(data.totalPredictions ?? 0);
 	let totalPlayers = $derived(data.totalPlayers ?? 0);
+	let seasonState = $derived(data.seasonState ?? 'in-season');
+	let isPreSeason = $derived(seasonState === 'pre-season');
+	let displaySeason = $derived((data.currentSeason ?? '2026-27').replace('-', '/'));
 
-	const positionLabels: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd' };
-	const positionColors: Record<number, string> = {
-		1: 'text-yellow-400',
-		2: 'text-slate-300',
-		3: 'text-amber-600'
-	};
+	// Live countdown to kickoff — recomputed reactively as `now` ticks every minute
+	let now = $state(Date.now());
 
-	// Render order for the podium: 2nd, 1st, 3rd
-	let podiumOrder = $derived(
-		[...topThree].sort((a, b) => {
-			const order: Record<number, number> = { 1: 1, 2: 0, 3: 2 };
-			return (order[a.position] ?? a.position) - (order[b.position] ?? b.position);
-		})
+	$effect(() => {
+		const interval = setInterval(() => {
+			now = Date.now();
+		}, 60000);
+		return () => clearInterval(interval);
+	});
+
+	let countdown = $derived.by(() => {
+		if (!data.nextSeasonStart) return { days: 0, hours: 0, minutes: 0 };
+		const diff = new Date(data.nextSeasonStart).getTime() - now;
+		if (diff <= 0) return { days: 0, hours: 0, minutes: 0 };
+		const totalMinutes = Math.floor(diff / 60000);
+		return {
+			days: Math.floor(totalMinutes / 1440),
+			hours: Math.floor((totalMinutes % 1440) / 60),
+			minutes: totalMinutes % 60
+		};
+	});
+
+	const kickoffLabel = $derived(
+		data.nextSeasonStart
+			? new Date(data.nextSeasonStart).toLocaleDateString('en-GB', {
+					weekday: 'long',
+					day: 'numeric',
+					month: 'long',
+					year: 'numeric'
+				})
+			: ''
 	);
 
 	const howItWorks = [
@@ -134,7 +154,11 @@
 						></span>
 						<span class="bg-accent relative inline-flex h-2 w-2 rounded-full"></span>
 					</span>
-					<span class="text-sm font-medium text-white/80">Season 2026/27 is Live</span>
+					<span class="text-sm font-medium text-white/80">
+						{isPreSeason
+							? `Season ${displaySeason} Kicks Off Soon`
+							: `Season ${displaySeason} is Live`}
+					</span>
 				</div>
 			</div>
 
@@ -206,6 +230,39 @@
 	</div>
 </div>
 
+<!-- Kickoff Countdown -->
+{#if isPreSeason}
+	<div class="relative border-t border-white/10 px-4 py-20">
+		<div class="container mx-auto max-w-2xl text-center">
+			<h2 class="font-display mb-3 text-3xl font-black text-white sm:text-4xl md:text-5xl">
+				Kickoff Is Coming
+			</h2>
+			<p class="mx-auto mb-10 max-w-lg text-white/50">
+				Get your account set up now so you're ready to predict from gameweek one.
+			</p>
+
+			<div
+				class="mx-auto inline-grid max-w-sm grid-cols-3 gap-3 border border-white/10 bg-white/5 p-6 backdrop-blur-sm"
+			>
+				{#each [{ label: 'Days', value: countdown.days }, { label: 'Hours', value: countdown.hours }, { label: 'Minutes', value: countdown.minutes }] as unit (unit.label)}
+					<div class="flex flex-col items-center gap-1">
+						<span class="font-display text-4xl font-black text-white tabular-nums"
+							>{String(unit.value).padStart(2, '0')}</span
+						>
+						<span class="text-xs font-medium tracking-widest text-white/40 uppercase"
+							>{unit.label}</span
+						>
+					</div>
+				{/each}
+			</div>
+			<p class="mt-4 flex items-center justify-center gap-1.5 text-sm text-white/40">
+				<Calendar class="h-4 w-4" />
+				Kick-off: {kickoffLabel}
+			</p>
+		</div>
+	</div>
+{/if}
+
 <!-- How It Works -->
 <div class="relative border-t border-white/10 px-4 py-20">
 	<div class="container mx-auto max-w-6xl">
@@ -234,61 +291,6 @@
 		</div>
 	</div>
 </div>
-
-<!-- Live Leaderboard Preview -->
-{#if podiumOrder.length > 0}
-	<div class="relative border-t border-white/10 px-4 py-20">
-		<div class="container mx-auto max-w-3xl text-center">
-			<div class="mb-2 flex items-center justify-center gap-2 text-sm text-white/40">
-				<Zap class="text-accent h-4 w-4" />
-				<span class="font-medium tracking-widest uppercase">Live Right Now</span>
-			</div>
-			<h2 class="font-display mb-10 text-3xl font-black text-white sm:text-4xl md:text-5xl">
-				2026/27 Season Leaders
-			</h2>
-
-			<div class="flex items-end justify-center gap-3 sm:gap-4">
-				{#each podiumOrder as entry (entry.position)}
-					<div
-						class="flex flex-col items-center gap-2 {entry.position === 1
-							? 'scale-110 -translate-y-2'
-							: 'scale-100'} transition-transform"
-					>
-						<span class="text-2xl">
-							{entry.position === 1 ? '🥇' : entry.position === 2 ? '🥈' : '🥉'}
-						</span>
-						<div
-							class="min-w-24 border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-sm sm:min-w-28"
-						>
-							<p class="font-display truncate text-base font-black text-white sm:text-lg">
-								{entry.name}
-							</p>
-							<p
-								class="font-display text-2xl font-black {positionColors[entry.position] ??
-									'text-white'}"
-							>
-								{entry.totalPoints}
-							</p>
-							<p class="text-xs text-white/30">pts</p>
-						</div>
-						<span class="text-xs font-medium text-white/40"
-							>{positionLabels[entry.position] ?? `${entry.position}th`}</span
-						>
-					</div>
-				{/each}
-			</div>
-
-			<a
-				href="/leaderboard"
-				class="mt-10 inline-flex items-center gap-2 border border-white/10 bg-white/5 px-6 py-3 text-sm font-medium text-white/70 transition-colors hover:border-white/20 hover:bg-white/10 hover:text-white"
-			>
-				<Trophy class="h-4 w-4" />
-				See Full Leaderboard
-				<ArrowRight class="h-4 w-4" />
-			</a>
-		</div>
-	</div>
-{/if}
 
 <!-- Stats / Social Proof -->
 <div class="relative border-t border-white/10 px-4 py-20">

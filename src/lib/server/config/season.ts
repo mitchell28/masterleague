@@ -1,10 +1,34 @@
 /**
  * Central season configuration.
- * Update CURRENT_SEASON and CURRENT_SEASON_CONFIG here when migrating to a new season.
+ *
+ * To move to a new season, no code changes are needed - just set these env vars
+ * (e.g. in `.env` locally, or your hosting provider's dashboard in production) and restart:
+ *
+ *   SEASON_START_YEAR=2027        # drives CURRENT_SEASON ("2027-28") and PREVIOUS_SEASON ("2026-27")
+ *   SEASON_START_DATE=2027-08-13  # official season kickoff date
+ *   SEASON_END_DATE=2028-05-24    # official season end date
+ *   SEASON_TOTAL_WEEKS=38         # optional, defaults to 38
+ *
+ * If any of these aren't set, the DEFAULT_* fallbacks below are used - update those instead
+ * if you'd rather bake the new season into the codebase than manage it via environment variables.
  */
 
-export const CURRENT_SEASON = '2026-27';
-export const PREVIOUS_SEASON = '2025-26';
+const DEFAULT_SEASON_START_YEAR = 2026;
+const DEFAULT_SEASON_START_DATE = '2026-08-14'; // Friday, 14 Aug 2026
+const DEFAULT_SEASON_END_DATE = '2027-05-23'; // Sunday, 23 May 2027
+const DEFAULT_TOTAL_WEEKS = 38;
+
+/** Formats a start year into a "YYYY-YY" season label, e.g. 2026 -> '2026-27'. */
+function seasonLabel(startYear: number): string {
+	return `${startYear}-${String((startYear + 1) % 100).padStart(2, '0')}`;
+}
+
+const seasonStartYear = Number(process.env.SEASON_START_YEAR) || DEFAULT_SEASON_START_YEAR;
+
+/** e.g. '2026-27' - auto-derived from SEASON_START_YEAR */
+export const CURRENT_SEASON = seasonLabel(seasonStartYear);
+/** e.g. '2025-26' - auto-derived as the year before SEASON_START_YEAR */
+export const PREVIOUS_SEASON = seasonLabel(seasonStartYear - 1);
 
 export interface SeasonConfig {
 	startDate: Date;
@@ -12,11 +36,11 @@ export interface SeasonConfig {
 	totalWeeks: number;
 }
 
-/** Official Premier League 2026/27 season dates */
+/** Official Premier League season dates - override via SEASON_START_DATE / SEASON_END_DATE / SEASON_TOTAL_WEEKS env vars */
 export const CURRENT_SEASON_CONFIG: SeasonConfig = {
-	startDate: new Date('2026-08-14'), // Friday, 14 Aug 2026
-	endDate: new Date('2027-05-23'), // Sunday, 23 May 2027
-	totalWeeks: 38
+	startDate: new Date(process.env.SEASON_START_DATE || DEFAULT_SEASON_START_DATE),
+	endDate: new Date(process.env.SEASON_END_DATE || DEFAULT_SEASON_END_DATE),
+	totalWeeks: Number(process.env.SEASON_TOTAL_WEEKS) || DEFAULT_TOTAL_WEEKS
 };
 
 export type SeasonState = 'pre-season' | 'in-season' | 'post-season';

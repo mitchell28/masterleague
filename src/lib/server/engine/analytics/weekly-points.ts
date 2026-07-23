@@ -8,6 +8,7 @@
 import { db } from '$lib/server/db';
 import { predictions, fixtures } from '$lib/server/db/schema';
 import { eq, and, sum, sql, asc } from 'drizzle-orm';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 /**
  * Type for weekly points breakdown
@@ -50,7 +51,7 @@ export interface WeeklyPointsRow {
  */
 export async function getWeeklyPointsByOrganization(
 	organizationId: string,
-	season: string = '2026-27'
+	season: string = CURRENT_SEASON
 ): Promise<WeeklyPointsRow[]> {
 	const result = await db
 		.select({
@@ -83,7 +84,7 @@ export async function getWeeklyPointsByOrganization(
  */
 export async function getAvailableWeeks(
 	organizationId: string,
-	season: string = '2026-27',
+	season: string = CURRENT_SEASON,
 	maxWeek?: number
 ): Promise<number[]> {
 	const weeksData = await db

@@ -7,20 +7,22 @@
 	import { navigating } from '$app/stores';
 	import WeekSelector from '$lib/components/WeekSelector.svelte';
 	import RankingsChart from '$lib/components/RankingsChart.svelte';
-	import OffSeason from '$lib/components/OffSeason.svelte';
 
 	// Props and state
 	let { data } = $props<{ data: PageData }>();
 
 	// Season state from layout data (available on all pages)
-	let { seasonState, daysUntilStart, nextSeasonStart, currentSeason, previousSeason, previousSeasonPodium } = $derived(page.data);
+	let { nextSeasonStart, currentSeason, previousSeason } = $derived(page.data);
 
 	// Update leaderboard when data changes (reactive to server load updates)
 	let leaderboard = $derived(data.leaderboard || []);
 	let availableWeeks = $derived(data.availableWeeks || []);
 	let selectedWeek = $derived(data.selectedWeek);
 	let isWeekView = $derived(selectedWeek !== null);
-	let isOffSeason = $derived(data.isOffSeason ?? false);
+	// 'recap' = showing previous season's final standings (off-season, next season not seeded yet)
+	// 'preseason-open' = showing the new season's table early, predictions are open pre-kickoff
+	let seasonBanner = $derived(data.seasonBanner ?? null);
+	let displaySeason = $derived((currentSeason ?? '').replace('-', '/'));
 	
 	// Loading state derived from navigating store
 	let isLoading = $derived($navigating !== null);
@@ -81,11 +83,17 @@
 	}
 </script>
 
-{#if isOffSeason}
+{#if seasonBanner === 'recap'}
 	<div class="border-b border-yellow-500/20 bg-yellow-500/10 px-4 py-3 text-center text-sm">
 		<span class="font-semibold text-yellow-400">{previousSeason} Final Standings</span>
 		<span class="mx-2 text-white/30">·</span>
 		<span class="text-white/50">Next season starts {new Date(nextSeasonStart).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+	</div>
+{:else if seasonBanner === 'preseason-open'}
+	<div class="border-accent/20 bg-accent/10 border-b px-4 py-3 text-center text-sm">
+		<span class="text-accent font-semibold">Season {displaySeason} Standings</span>
+		<span class="mx-2 text-white/30">·</span>
+		<span class="text-white/50">Predictions are open - season kicks off {new Date(nextSeasonStart).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
 	</div>
 {/if}
 <div class="mx-auto">

@@ -2,6 +2,7 @@ import * as dotenv from 'dotenv';
 import { teams } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -25,12 +26,12 @@ interface ApiTeam {
  * Script to initialize/update the database with Premier League teams for the current season
  */
 async function initTeams() {
-	console.log('🔄 Updating database with Premier League teams for 2026-27 season...');
+	console.log(`🔄 Updating database with Premier League teams for ${CURRENT_SEASON} season...`);
 
 	try {
 		// Get command line argument for season, default to current season
 		// Season format: 'YYYY-YY' (e.g. '2026-27') - the API uses only the start year
-		const season = process.argv[2] || '2026-27';
+		const season = process.argv[2] || CURRENT_SEASON;
 		const apiSeason = season.split('-')[0];
 		console.log(`📅 Fetching teams for ${season} season (API year: ${apiSeason})...`);
 

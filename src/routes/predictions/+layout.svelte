@@ -11,7 +11,21 @@
 	let { children } = $props();
 
 	// Using runes to access page data
-	let { weeks, currentWeek, seasonState, daysUntilStart, nextSeasonStart, currentSeason, previousSeason, previousSeasonPodium } = $derived(page.data);
+	let { weeks, currentWeek, seasonState, daysUntilStart, nextSeasonStart, currentSeason, previousSeason, previousSeasonPodium, currentSeasonFixturesReady } = $derived(page.data);
+
+	// Only block predictions entirely when the season has ended (post-season) or when
+	// pre-season fixtures haven't been seeded yet. Once next season's fixtures exist,
+	// let users start predicting ahead of kickoff.
+	let showOffSeason = $derived(
+		seasonState === 'post-season' || (seasonState === 'pre-season' && !currentSeasonFixturesReady)
+	);
+	let isPreSeasonOpen = $derived(seasonState === 'pre-season' && currentSeasonFixturesReady);
+	let displaySeason = $derived((currentSeason ?? '').replace('-', '/'));
+	let kickoffDateLabel = $derived(
+		nextSeasonStart
+			? new Date(nextSeasonStart).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+			: ''
+	);
 
 	// Enhanced week parsing with better type safety - Svelte 5 syntax
 	let week = $derived(
@@ -161,7 +175,7 @@
 </script>
 
 <!-- Off-season screen replaces all predictions content -->
-{#if seasonState !== 'in-season'}
+{#if showOffSeason}
 	<OffSeason
 		{currentSeason}
 		{previousSeason}
@@ -170,6 +184,13 @@
 		{previousSeasonPodium}
 	/>
 {:else}
+{#if isPreSeasonOpen}
+	<div class="border-accent/20 bg-accent/10 border-b px-4 py-3 text-center text-sm">
+		<span class="text-accent font-semibold">Predictions Open for Season {displaySeason}</span>
+		<span class="mx-2 text-white/30">·</span>
+		<span class="text-white/50">Season kicks off {kickoffDateLabel} - get your picks in early</span>
+	</div>
+{/if}
 <!-- Swipe container for mobile week navigation -->
 <div
 	class="mx-auto touch-pan-y"

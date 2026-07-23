@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { getLeaderboard } from '$lib/server/engine/shared/index.js';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 import type { RequestHandler } from './$types.js';
 
 /**
@@ -9,7 +10,7 @@ import type { RequestHandler } from './$types.js';
 export const GET: RequestHandler = async ({ url, locals }) => {
 	try {
 		const organizationId = url.searchParams.get('organizationId');
-		const season = url.searchParams.get('season') || '2026-27';
+		const season = url.searchParams.get('season') || CURRENT_SEASON;
 
 		if (!organizationId) {
 			return json(

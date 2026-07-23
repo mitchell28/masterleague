@@ -43,7 +43,7 @@ function setCache(key: string, data: any, ttlMs: number = 300000): void {
 	cache.set(key, { data, timestamp: Date.now(), ttl: ttlMs });
 }
 
-export const load = (async ({ locals, url }) => {
+export const load = (async ({ locals, url, parent }) => {
 	if (!locals.user?.id) {
 		throw redirect(302, '/auth/login');
 	} else if (!locals.user.emailVerified) {
@@ -52,9 +52,14 @@ export const load = (async ({ locals, url }) => {
 
 	const userId = locals.user.id;
 
-	// Use previous season data during off-season
+	// Show CURRENT_SEASON once it's in-season, or once next season's fixtures are already
+	// seeded during pre-season (predictions are open ahead of kickoff) - otherwise fall back
+	// to the previous season's final standings.
 	const seasonState = getSeasonState();
-	const displaySeason = seasonState === 'in-season' ? CURRENT_SEASON : PREVIOUS_SEASON;
+	const { currentSeasonFixturesReady = false } = await parent();
+	const showingCurrentSeason =
+		seasonState === 'in-season' || (seasonState === 'pre-season' && currentSeasonFixturesReady);
+	const displaySeason = showingCurrentSeason ? CURRENT_SEASON : PREVIOUS_SEASON;
 
 	// Get week filter from URL params (null = overview/all weeks)
 	const weekParam = url.searchParams.get('week');
@@ -303,7 +308,8 @@ export const load = (async ({ locals, url }) => {
 			selectedOrganization,
 			user: locals.user,
 			currentSeason: displaySeason,
-			isOffSeason: seasonState !== 'in-season',
+			seasonBanner:
+				seasonState === 'in-season' ? null : showingCurrentSeason ? 'preseason-open' : 'recap',
 			leaderboardMeta: null,
 			pageMetaTags,
 			availableWeeks,

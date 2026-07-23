@@ -4,6 +4,7 @@ import { fixtures } from '$lib/server/db/schema.js';
 import { cache, CacheKeys, CacheHelpers } from '$lib/server/cache/simple-cache.js';
 import { eq, and, isNull, or, inArray, gt, lt, gte } from 'drizzle-orm';
 import { updatePredictions, recalculateAllLeaderboards } from '$lib/server/engine/shared/index.js';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 import type { RequestHandler } from './$types.js';
 
 /**
@@ -238,7 +239,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 					// Smart check: Only recalculate leaderboards if predictions actually changed points
 					if (predictionResult.pointsAwarded && predictionResult.pointsAwarded > 0) {
-						leaderboardResult = await recalculateAllLeaderboards('2026-27', false);
+						leaderboardResult = await recalculateAllLeaderboards(CURRENT_SEASON, false);
 						console.log(
 							`✅ Leaderboards recalculated: ${leaderboardResult.length} leaderboards updated (${predictionResult.pointsAwarded} points awarded)`
 						);

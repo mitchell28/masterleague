@@ -2,6 +2,7 @@ import { db, member, session } from '$lib/server/db';
 import { teams, predictions, fixtures, type Fixture } from '$lib/server/db/schema';
 import { inArray, eq, and, aliasedTable, sql } from 'drizzle-orm';
 import { getFixturesByWeek } from '../fixtures';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 import { randomUUID } from 'crypto';
 
 // More aggressive caching for fixtures
@@ -165,7 +166,7 @@ export async function getFixturesWithPredictions(
 		)
 		.leftJoin(homeTeam, eq(fixtures.homeTeamId, homeTeam.id))
 		.leftJoin(awayTeam, eq(fixtures.awayTeamId, awayTeam.id))
-		.where(eq(fixtures.weekId, week))
+		.where(and(eq(fixtures.weekId, week), eq(fixtures.season, CURRENT_SEASON)))
 		.orderBy(fixtures.matchDate);
 
 	// Skip processing if no fixtures
@@ -401,7 +402,7 @@ export async function getUserPredictionsByWeek(
 	const weekFixtures = await db
 		.select({ id: fixtures.id })
 		.from(fixtures)
-		.where(eq(fixtures.weekId, week));
+		.where(and(eq(fixtures.weekId, week), eq(fixtures.season, CURRENT_SEASON)));
 
 	const fixtureIds = weekFixtures.map((fixture) => fixture.id);
 

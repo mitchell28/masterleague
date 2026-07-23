@@ -4,6 +4,7 @@ import { db } from '../server/db/index.js';
 import { leagueTable } from '../server/db/schema.js';
 import { user as authUser, organization } from '../server/db/auth/auth-schema.js';
 import { eq, and, desc } from 'drizzle-orm';
+import { CURRENT_SEASON } from '../server/config/season.js';
 
 async function checkLeaderboardData() {
 	try {
@@ -17,7 +18,7 @@ async function checkLeaderboardData() {
 		}
 
 		// Check league table data
-		const season = '2026-27';
+		const season = CURRENT_SEASON;
 		const leagueData = await db
 			.select({
 				organizationId: leagueTable.organizationId,

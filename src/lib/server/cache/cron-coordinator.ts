@@ -3,6 +3,8 @@
  * Simplified to use memory-only storage instead of CloudflareKV
  */
 
+import { CURRENT_SEASON } from '$lib/server/config/season';
+
 // Simple memory storage for cron coordination
 class CronMemoryStore {
 	private data = new Map<string, { value: any; expiry: number }>();
@@ -73,7 +75,7 @@ export class CronCoordinator {
 			switch (lockType) {
 				case 'leaderboard':
 					if (!identifier) throw new Error('Organization ID required for leaderboard lock');
-					const [orgId, season = '2026-27'] = identifier.split(':');
+					const [orgId, season = CURRENT_SEASON] = identifier.split(':');
 					lockKey = this.LOCK_KEYS.leaderboard(orgId, season);
 					break;
 				case 'fixtures':
@@ -140,7 +142,7 @@ export class CronCoordinator {
 			switch (lockType) {
 				case 'leaderboard':
 					if (!identifier) return false;
-					const [orgId, season = '2026-27'] = identifier.split(':');
+					const [orgId, season = CURRENT_SEASON] = identifier.split(':');
 					lockKey = this.LOCK_KEYS.leaderboard(orgId, season);
 					break;
 				case 'fixtures':

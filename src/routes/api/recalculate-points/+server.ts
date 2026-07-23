@@ -4,6 +4,7 @@ import { fixtures, predictions, leagueTable } from '$lib/server/db/schema.js';
 import { eq, and, inArray } from 'drizzle-orm';
 import { calculatePredictionPoints } from '$lib/server/engine/shared/utils.js';
 import { randomUUID } from 'crypto';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 interface RecalculationResult {
 	success: boolean;
@@ -148,7 +149,7 @@ export async function POST() {
 					id: randomUUID(),
 					userId,
 					organizationId,
-					season: '2026-27',
+					season: CURRENT_SEASON,
 					totalPoints: stats.totalPoints,
 					correctScorelines: stats.correctScorelines,
 					correctOutcomes: stats.correctOutcomes,

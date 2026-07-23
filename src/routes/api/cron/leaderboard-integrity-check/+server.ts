@@ -4,6 +4,7 @@ import { predictions, leagueTable, fixtures } from '$lib/server/db/schema.js';
 import { organization } from '$lib/server/db/auth/auth-schema.js';
 import { eq, and, sum, sql } from 'drizzle-orm';
 import { recalculateLeaderboard } from '$lib/server/engine/analytics/leaderboard.js';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 import type { RequestHandler } from './$types.js';
 
 interface IntegrityCheckResult {
@@ -58,7 +59,7 @@ export const POST: RequestHandler = async ({ request }) => {
 				.where(
 					and(
 						eq(predictions.organizationId, org.id),
-						eq(fixtures.season, '2026-27'),
+						eq(fixtures.season, CURRENT_SEASON),
 						eq(fixtures.status, 'FINISHED')
 					)
 				)
@@ -71,7 +72,7 @@ export const POST: RequestHandler = async ({ request }) => {
 					totalPoints: leagueTable.totalPoints
 				})
 				.from(leagueTable)
-				.where(and(eq(leagueTable.organizationId, org.id), eq(leagueTable.season, '2026-27')));
+				.where(and(eq(leagueTable.organizationId, org.id), eq(leagueTable.season, CURRENT_SEASON)));
 
 			// Create lookup map for leaderboard
 			const leaderboardMap = new Map(leaderboardEntries.map((e) => [e.userId, e.totalPoints]));
@@ -120,7 +121,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 			for (const orgId of orgsToFix) {
 				try {
-					await recalculateLeaderboard(orgId, '2026-27', true); // Force recalculation
+					await recalculateLeaderboard(orgId, CURRENT_SEASON, true); // Force recalculation
 					fixedCount++;
 					console.log(`✅ Recalculated leaderboard for org ${orgId}`);
 				} catch (error) {
@@ -187,9 +188,9 @@ export const GET: RequestHandler = async () => {
 					INNER JOIN fixtures f ON p.fixture_id = f.id
 					LEFT JOIN league_table lt ON p.user_id = lt.user_id 
 						AND lt.organization_id = ${org.id}
-						AND lt.season = '2026-27'
-					WHERE p.organization_id = ${org.id}
-						AND f.season = '2026-27'
+						AND lt.season = ${CURRENT_SEASON}
+				WHERE p.organization_id = ${org.id}
+					AND f.season = ${CURRENT_SEASON}
 						AND f.status = 'FINISHED'
 					GROUP BY p.user_id, lt.total_points
 					HAVING COALESCE(SUM(p.points), 0) != COALESCE(lt.total_points, 0)

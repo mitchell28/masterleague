@@ -2,11 +2,12 @@ import { db } from '$lib/server/db';
 import { leagueTable } from '$lib/server/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 export async function addUserToLeagueTable(
 	userId: string,
 	organizationId: string,
-	season = '2026-27'
+	season = CURRENT_SEASON
 ) {
 	// Check if user already exists in league table for this org/season
 	const existingEntry = await db
@@ -48,7 +49,7 @@ export async function addUserToLeagueTable(
 export async function removeUserFromLeagueTable(
 	userId: string,
 	organizationId: string,
-	season = '2026-27'
+	season = CURRENT_SEASON
 ) {
 	return await db
 		.delete(leagueTable)

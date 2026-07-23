@@ -5,6 +5,7 @@ import { getFootballApiKey } from '../../../utils/env';
 import { randomUUID } from 'crypto';
 import { mapApiStatusToDbStatus } from './fixtureUtils';
 import { setRandomMultipliersForWeek } from './fixtureRepository';
+import { CURRENT_SEASON } from '../../../config/season';
 
 // Get API key - works in both SvelteKit and Trigger.dev contexts
 const FOOTBALL_DATA_API_KEY = getFootballApiKey();
@@ -269,7 +270,7 @@ export interface ApiMatch {
 /**
  * Fetch fixtures from Football-Data.org API and seed them into the database
  */
-export async function seedFixturesWithSeasonYear(season: string = '2026-27'): Promise<void> {
+export async function seedFixturesWithSeasonYear(season: string = CURRENT_SEASON): Promise<void> {
 	// Get the API key
 	const apiKey = FOOTBALL_DATA_API_KEY;
 	if (!apiKey) {

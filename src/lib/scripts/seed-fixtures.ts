@@ -3,6 +3,7 @@ import { teams, fixtures } from '$lib/server/db/schema';
 import { eq, inArray } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '$lib/server/db';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -106,7 +107,7 @@ async function seedFixtures() {
 	try {
 		// Default to current season, allow override with command line argument
 		// Season format: 'YYYY-YY' (e.g. '2026-27') - the API uses only the start year
-		const season = process.argv[2] || '2026-27';
+		const season = process.argv[2] || CURRENT_SEASON;
 		// Extract start year for football-data.org API (e.g. '2026-27' → '2026')
 		const apiSeason = season.split('-')[0];
 		console.log(`📅 Seeding fixtures for ${season} season (API year: ${apiSeason})...`);

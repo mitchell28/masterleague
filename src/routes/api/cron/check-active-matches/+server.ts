@@ -3,6 +3,7 @@ import { db } from '$lib/server/db';
 import { fixtures } from '$lib/server/db/schema';
 import { and, gte, lte, inArray, or, eq } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 /**
  * Intelligent match activity checker
@@ -11,7 +12,7 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async () => {
 	try {
 		const now = new Date();
-		const currentSeason = '2026-27'; // TODO: Make this dynamic based on current date
+		const currentSeason = CURRENT_SEASON;
 
 		// Time windows for different scenarios
 		const thirtyMinsAgo = new Date(now.getTime() - 30 * 60 * 1000);

@@ -1,62 +1,37 @@
 import type { PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
-import { leagueTable, predictions } from '$lib/server/db/schema';
-import { organization, member, user as authUser } from '$lib/server/db/auth/auth-schema';
-import { eq, and, desc, sql } from 'drizzle-orm';
-import { CURRENT_SEASON } from '$lib/server/config/season';
+import { predictions } from '$lib/server/db/schema';
+import { member } from '$lib/server/db/auth/auth-schema';
+import { sql } from 'drizzle-orm';
 import { lightCache } from '$lib/server/light-cache';
-
-interface PodiumEntry {
-	name: string;
-	totalPoints: number;
-	position: number;
-}
+import {
+	CURRENT_SEASON,
+	CURRENT_SEASON_CONFIG,
+	getSeasonState,
+	daysUntilSeasonStart,
+	type SeasonState
+} from '$lib/server/config/season';
 
 interface LandingData {
-	topThree: PodiumEntry[];
 	totalPredictions: number;
 	totalPlayers: number;
+	seasonState: SeasonState;
+	daysUntilStart: number;
+	nextSeasonStart: string;
+	currentSeason: string;
 }
 
 export const load: PageServerLoad = async () => {
-	const cacheKey = 'landing:top3-and-stats';
+	const cacheKey = 'landing:stats';
 	const cached = lightCache.stable.get(cacheKey);
 	if (cached) {
 		return cached as LandingData;
 	}
 
-	let topThree: PodiumEntry[] = [];
 	let totalPredictions = 0;
 	let totalPlayers = 0;
 
 	try {
-		const defaultOrg = await db
-			.select({ id: organization.id })
-			.from(organization)
-			.where(eq(organization.slug, 'master-league'))
-			.limit(1);
-
-		if (defaultOrg[0]) {
-			const rows = await db
-				.select({ name: authUser.name, totalPoints: leagueTable.totalPoints })
-				.from(leagueTable)
-				.innerJoin(authUser, eq(leagueTable.userId, authUser.id))
-				.where(
-					and(
-						eq(leagueTable.season, CURRENT_SEASON),
-						eq(leagueTable.organizationId, defaultOrg[0].id)
-					)
-				)
-				.orderBy(desc(leagueTable.totalPoints))
-				.limit(3);
-
-			topThree = rows.map((row, i) => ({
-				name: row.name ?? 'Player',
-				totalPoints: row.totalPoints ?? 0,
-				position: i + 1
-			}));
-		}
-
 		const [predictionCount] = await db.select({ count: sql<number>`count(*)` }).from(predictions);
 		totalPredictions = Number(predictionCount?.count ?? 0);
 
@@ -65,10 +40,17 @@ export const load: PageServerLoad = async () => {
 			.from(member);
 		totalPlayers = Number(playerCount?.count ?? 0);
 	} catch {
-		// Non-critical — landing page still renders fine without live stats/podium
+		// Non-critical — landing page still renders fine without live stats
 	}
 
-	const result: LandingData = { topThree, totalPredictions, totalPlayers };
+	const result: LandingData = {
+		totalPredictions,
+		totalPlayers,
+		seasonState: getSeasonState(),
+		daysUntilStart: daysUntilSeasonStart(),
+		nextSeasonStart: CURRENT_SEASON_CONFIG.startDate.toISOString(),
+		currentSeason: CURRENT_SEASON
+	};
 
 	// Cache for 5 minutes - this is public marketing data, doesn't need to be real-time
 	lightCache.stable.set(cacheKey, result, 5 * 60 * 1000, ['leaderboard']);

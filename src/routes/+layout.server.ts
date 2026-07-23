@@ -10,9 +10,9 @@ import {
 	CURRENT_SEASON_CONFIG
 } from '$lib/server/config/season';
 import { db } from '$lib/server/db';
-import { leagueTable } from '$lib/server/db/schema';
+import { leagueTable, fixtures } from '$lib/server/db/schema';
 import { user as authUser, organization } from '$lib/server/db/auth/auth-schema';
-import { eq, desc, and } from 'drizzle-orm';
+import { eq, desc, and, count } from 'drizzle-orm';
 
 export const load: LayoutServerLoad = async ({ url, locals }) => {
 	// Compute season state on every request (cheap date comparison, no caching needed)
@@ -22,6 +22,31 @@ export const load: LayoutServerLoad = async ({ url, locals }) => {
 
 	// Cache key for layout data
 	const cacheKey = 'layout:core-data';
+
+	// Whether CURRENT_SEASON fixtures are already seeded - lets pre-season users start
+	// predicting ahead of kickoff instead of being blocked by the off-season screen.
+	// Only relevant (and only queried) once the season hasn't officially started/ended yet.
+	let currentSeasonFixturesReady = false;
+	if (seasonState !== 'in-season') {
+		const fixturesReadyCacheKey = `layout:fixtures-ready:${CURRENT_SEASON}`;
+		const cachedFixturesReady = lightCache.stable.get(fixturesReadyCacheKey);
+		if (cachedFixturesReady !== null) {
+			currentSeasonFixturesReady = cachedFixturesReady as boolean;
+		} else {
+			try {
+				const [{ value: fixtureCount }] = await db
+					.select({ value: count() })
+					.from(fixtures)
+					.where(eq(fixtures.season, CURRENT_SEASON));
+				currentSeasonFixturesReady = fixtureCount > 0;
+				lightCache.stable.set(fixturesReadyCacheKey, currentSeasonFixturesReady, 600000, [
+					'fixtures'
+				]);
+			} catch {
+				// Non-critical - falls back to blocking pre-season access
+			}
+		}
+	}
 
 	// Previous season podium - cache separately (only relevant during off-season)
 	let previousSeasonPodium: { name: string; totalPoints: number; position: number }[] = [];
@@ -80,6 +105,7 @@ export const load: LayoutServerLoad = async ({ url, locals }) => {
 			daysUntilStart,
 			nextSeasonStart,
 			previousSeasonPodium,
+			currentSeasonFixturesReady,
 			currentSeason: CURRENT_SEASON,
 			previousSeason: PREVIOUS_SEASON
 		};
@@ -172,6 +198,7 @@ export const load: LayoutServerLoad = async ({ url, locals }) => {
 		daysUntilStart,
 		nextSeasonStart,
 		previousSeasonPodium,
+		currentSeasonFixturesReady,
 		currentSeason: CURRENT_SEASON,
 		previousSeason: PREVIOUS_SEASON
 	};

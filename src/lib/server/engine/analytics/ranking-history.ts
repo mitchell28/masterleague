@@ -10,6 +10,7 @@ import { user as authUser } from '$lib/server/db/auth/auth-schema';
 import { leagueTable, predictions, fixtures } from '$lib/server/db/schema';
 import { eq, and, sum, asc } from 'drizzle-orm';
 import { getLeaderboardWeek } from '../data/fixtures';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 // Re-export shared types for server-side imports
 export type {
@@ -41,7 +42,7 @@ export interface RankingHistoryResult {
  */
 export async function getRankingHistory(
 	organizationId: string,
-	season: string = '2026-27'
+	season: string = CURRENT_SEASON
 ): Promise<RankingHistoryResult> {
 	const currentWeek = await getLeaderboardWeek();
 

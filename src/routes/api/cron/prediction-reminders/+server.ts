@@ -7,6 +7,7 @@ import { eq, and, sql, inArray } from 'drizzle-orm';
 import { getCurrentWeek } from '$lib/server/engine/data/fixtures';
 import { Resend } from 'resend';
 import { getEnvVar } from '$lib/server/utils/env';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 const resend = new Resend(getEnvVar('RESEND_API_KEY'));
 
@@ -43,7 +44,7 @@ interface UserWithMissingPredictions {
  */
 async function getUsersWithMissingPredictions(
 	weekId: number,
-	season: string = '2026-27'
+	season: string = CURRENT_SEASON
 ): Promise<UserWithMissingPredictions[]> {
 	// Get all fixtures for this week
 	const weekFixtures = await db
@@ -98,7 +99,7 @@ async function getUsersWithMissingPredictions(
 /**
  * Get upcoming fixtures for a week that haven't started yet
  */
-async function getUpcomingFixturesForWeek(weekId: number, season: string = '2026-27') {
+async function getUpcomingFixturesForWeek(weekId: number, season: string = CURRENT_SEASON) {
 	const now = new Date();
 
 	const upcomingFixtures = await db
@@ -156,7 +157,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const firstFixtureOfWeek = await db
 			.select({ id: fixtures.id, matchDate: fixtures.matchDate })
 			.from(fixtures)
-			.where(and(eq(fixtures.weekId, currentWeek), eq(fixtures.season, '2026-27')))
+			.where(and(eq(fixtures.weekId, currentWeek), eq(fixtures.season, CURRENT_SEASON)))
 			.orderBy(fixtures.matchDate)
 			.limit(1)
 			.then((rows) => rows[0]);
@@ -229,7 +230,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const totalFixtures = await db
 			.select({ count: sql<number>`COUNT(*)::int` })
 			.from(fixtures)
-			.where(and(eq(fixtures.weekId, currentWeek), eq(fixtures.season, '2026-27')))
+			.where(and(eq(fixtures.weekId, currentWeek), eq(fixtures.season, CURRENT_SEASON)))
 			.then((r) => r[0]?.count ?? 0);
 
 		if (dryRun) {

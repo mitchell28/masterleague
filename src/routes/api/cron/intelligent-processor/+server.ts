@@ -5,6 +5,7 @@ import {
 	updatePredictionsRealtime,
 	checkLiveFixtures
 } from '$lib/server/engine/analytics/predictions-realtime-simple.js';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 import type { RequestHandler } from './$types.js';
 
 /**
@@ -44,7 +45,7 @@ export const POST: RequestHandler = async ({ request }) => {
 						`📊 ${predictionResult.predictionsProcessed} predictions updated, triggering leaderboard recalculation...`
 					);
 
-					const leaderboardResults = await recalculateAllLeaderboards('2026-27', false);
+					const leaderboardResults = await recalculateAllLeaderboards(CURRENT_SEASON, false);
 					CacheHelpers.markCronCompleted('leaderboards');
 
 					results.push({
@@ -79,7 +80,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 				// Run leaderboard recalculation
 				console.log('📊 Running leaderboard recalculation...');
-				const leaderboardResults = await recalculateAllLeaderboards('2026-27', false);
+				const leaderboardResults = await recalculateAllLeaderboards(CURRENT_SEASON, false);
 
 				// Mark as completed
 				CacheHelpers.markCronCompleted('leaderboards');
@@ -113,7 +114,7 @@ export const POST: RequestHandler = async ({ request }) => {
 					console.log(
 						`⚽ ${liveResult.predictionsProcessed} live fixtures updated, triggering leaderboard recalculation...`
 					);
-					const leaderboardResults = await recalculateAllLeaderboards('2026-27', false);
+					const leaderboardResults = await recalculateAllLeaderboards(CURRENT_SEASON, false);
 					CacheHelpers.markCronCompleted('leaderboards');
 
 					results.push({

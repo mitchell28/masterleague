@@ -13,6 +13,7 @@ import { user } from '../../../db/auth/auth-schema.js';
 import { randomUUID } from 'crypto';
 // Import background functions for automatic leaderboard updates
 import { recalculateLeaderboard } from '../../analytics/leaderboard.js';
+import { CURRENT_SEASON } from '../../../config/season.js';
 
 /**
  * Result interface for prediction processing
@@ -157,7 +158,7 @@ export async function processPredictionsForFixture(
 				id: randomUUID(),
 				userId: userId,
 				organizationId: userPrediction.organizationId,
-				season: '2026-27', // TODO: Make this dynamic based on fixture season
+				season: CURRENT_SEASON,
 				totalPoints: userData.points,
 				correctScorelines: userData.correctScore,
 				correctOutcomes: userData.correctOutcome,
@@ -172,7 +173,7 @@ export async function processPredictionsForFixture(
 	// This runs in the background and doesn't block the response
 	for (const organizationId of affectedOrganizations) {
 		// Run asynchronously to avoid blocking
-		recalculateLeaderboard(organizationId, '2026-27').catch((error) => {
+		recalculateLeaderboard(organizationId, CURRENT_SEASON).catch((error) => {
 			console.error(
 				`Failed to recalculate leaderboard for organization ${organizationId} after fixture ${fixtureId}:`,
 				error

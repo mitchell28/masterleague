@@ -1,7 +1,7 @@
 import { db } from '../../../db';
 import { fixtures } from '../../../db/schema';
-import { inArray as drizzleInArray } from 'drizzle-orm';
-import { CURRENT_SEASON_CONFIG } from '$lib/server/config/season';
+import { inArray as drizzleInArray, and, eq } from 'drizzle-orm';
+import { CURRENT_SEASON_CONFIG, CURRENT_SEASON } from '$lib/server/config/season';
 
 /**
  * Season configuration interface
@@ -47,7 +47,10 @@ export async function getCurrentWeek(): Promise<number> {
 			})
 			.from(fixtures)
 			.where(
-				drizzleInArray(fixtures.status, ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'FINISHED'])
+				and(
+					eq(fixtures.season, CURRENT_SEASON),
+					drizzleInArray(fixtures.status, ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'FINISHED'])
+				)
 			);
 
 		if (allFixtures && allFixtures.length > 0) {
@@ -140,7 +143,10 @@ export async function getLeaderboardWeek(): Promise<number> {
 			})
 			.from(fixtures)
 			.where(
-				drizzleInArray(fixtures.status, ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'FINISHED'])
+				and(
+					eq(fixtures.season, CURRENT_SEASON),
+					drizzleInArray(fixtures.status, ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED', 'FINISHED'])
+				)
 			);
 
 		// Filter for current week fixtures

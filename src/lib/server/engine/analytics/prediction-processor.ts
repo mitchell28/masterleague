@@ -4,6 +4,7 @@ import {
 	checkAndUpdateRecentFixtures,
 	recoverMissedFixtures
 } from '../data/predictions/fixtureUpdateService.js';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 export { checkAndUpdateRecentFixtures, recoverMissedFixtures };
 
@@ -25,7 +26,7 @@ export interface PredictionUpdateResult {
  */
 export async function updatePredictions(
 	targetOrganizationId?: string,
-	targetSeason: string = '2026-27'
+	targetSeason: string = CURRENT_SEASON
 ): Promise<PredictionUpdateResult> {
 	const startTime = Date.now();
 
@@ -101,7 +102,7 @@ export async function updatePredictionsForFixture(
  */
 export async function analyzePredictions(
 	organizationId: string,
-	season: string = '2026-27',
+	season: string = CURRENT_SEASON,
 	gameWeek?: number
 ): Promise<{
 	success: boolean;

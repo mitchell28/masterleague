@@ -4,6 +4,7 @@ import {
 	recalculateAllLeaderboards
 } from '$lib/server/engine/shared/index.js';
 import { cache, CacheKeys } from '$lib/server/cache/simple-cache.js';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 import type { RequestHandler } from './$types.js';
 
 /**
@@ -13,7 +14,7 @@ import type { RequestHandler } from './$types.js';
 export const POST: RequestHandler = async ({ request, locals }) => {
 	try {
 		const body = await request.json().catch(() => ({}));
-		const { organizationId, season = '2026-27', force = false, all = false } = body;
+		const { organizationId, season = CURRENT_SEASON, force = false, all = false } = body;
 
 		let results;
 
@@ -69,7 +70,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 export const GET: RequestHandler = async ({ url }) => {
 	try {
 		const organizationId = url.searchParams.get('organizationId');
-		const season = url.searchParams.get('season') || '2026-27';
+		const season = url.searchParams.get('season') || CURRENT_SEASON;
 
 		if (!organizationId) {
 			return json(
