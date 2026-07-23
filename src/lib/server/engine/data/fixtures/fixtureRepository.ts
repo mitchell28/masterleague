@@ -64,14 +64,18 @@ export async function updateFixtureResults(
 }
 
 /**
- * Delete fixtures for a specific week
+ * Delete fixtures for a specific week AND season.
+ *
+ * IMPORTANT: `season` is required and used to scope the delete. weekId (1-38) repeats every
+ * season, so filtering by weekId alone would wipe out fixtures (and cascade-delete predictions)
+ * belonging to other seasons that happen to share the same week number.
  */
-export async function deleteFixturesByWeek(weekId: number): Promise<void> {
-	// First, get the IDs of all fixtures for this week
+export async function deleteFixturesByWeek(weekId: number, season: string): Promise<void> {
+	// First, get the IDs of all fixtures for this week + season
 	const weekFixtures = await db
 		.select({ id: fixtures.id })
 		.from(fixtures)
-		.where(eq(fixtures.weekId, weekId));
+		.where(and(eq(fixtures.weekId, weekId), eq(fixtures.season, season)));
 	const fixtureIds = weekFixtures.map((fixture) => fixture.id);
 
 	if (fixtureIds.length > 0) {
@@ -80,7 +84,7 @@ export async function deleteFixturesByWeek(weekId: number): Promise<void> {
 	}
 
 	// Now it's safe to delete the fixtures
-	await db.delete(fixtures).where(eq(fixtures.weekId, weekId));
+	await db.delete(fixtures).where(and(eq(fixtures.weekId, weekId), eq(fixtures.season, season)));
 }
 
 /**

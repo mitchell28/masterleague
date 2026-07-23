@@ -3,7 +3,7 @@ import { db } from '$lib/server/db/index.js';
 import { predictions, leagueTable, fixtures } from '$lib/server/db/schema.js';
 import { organization } from '$lib/server/db/auth/auth-schema.js';
 import { eq, and, sum, sql } from 'drizzle-orm';
-import { recalculateLeaderboard } from '$lib/server/football/leaderboard.js';
+import { recalculateLeaderboard } from '$lib/server/engine/analytics/leaderboard.js';
 import type { RequestHandler } from './$types.js';
 
 interface IntegrityCheckResult {

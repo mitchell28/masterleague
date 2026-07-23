@@ -19,7 +19,6 @@ Organization → Members → Predictions → League Tables (per season)
 
 - `src/lib/server/db/` - Schema and database access
 - `src/lib/server/engine/data/` - Core business logic (fixtures, predictions, processing)
-- `src/lib/server/football/` - Football-specific services
 - `src/routes/api/cron/` - Background job endpoints
 
 ## Svelte 5 Patterns (CRITICAL)
@@ -92,7 +91,7 @@ New users auto-assigned to default org and league table via hooks in `src/lib/se
 - `live-scores-updater` (2min during matches) - Live score updates
 - `finished-fixtures-checker` - Post-match point calculations
 
-**Football API rate limit**: 10 req/min - use existing queue in `src/lib/server/football/fixtures/fixtureApi.ts`
+**Football API rate limit**: 10 req/min - use existing queue in `src/lib/server/engine/data/fixtures/fixtureApi.ts`
 
 **Caching**: `src/lib/server/light-cache.ts` for server-side caching with tag-based invalidation
 

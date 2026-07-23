@@ -1,7 +1,6 @@
 /**
- * READ PATH — fetches the current leaderboard for display in the UI.
- * For the recalculation / write path (used by cron jobs and prediction processing)
- * see: src/lib/server/football/leaderboard.ts
+ * Leaderboard read path (fetching for UI display) and recalculation/write path
+ * (used by cron jobs and prediction processing) live together in this file.
  */
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth/auth-schema';

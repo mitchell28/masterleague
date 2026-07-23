@@ -4,7 +4,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { getFootballApiKey } from '../../../utils/env';
 import { randomUUID } from 'crypto';
 import { mapApiStatusToDbStatus } from './fixtureUtils';
-import { deleteFixturesByWeek, setRandomMultipliersForWeek } from './fixtureRepository';
+import { setRandomMultipliersForWeek } from './fixtureRepository';
 
 // Get API key - works in both SvelteKit and Trigger.dev contexts
 const FOOTBALL_DATA_API_KEY = getFootballApiKey();
@@ -332,34 +332,60 @@ export async function seedFixturesWithSeasonYear(season: string = '2026-27'): Pr
 	for (const weekId in matchesByWeek) {
 		const matches = matchesByWeek[weekId];
 
-		// Clear existing fixtures for this week
-		await deleteFixturesByWeek(parseInt(weekId));
+		// Look up any fixtures we already have for these matches so we can update them in place
+		// (by matchId, which is stable/unique per football-data.org match) instead of deleting
+		// and re-inserting. This preserves fixture IDs, and therefore any predictions and points
+		// already recorded against them.
+		const matchIds = matches.map((match: ApiMatch) => match.id.toString());
+		const existingFixtures = matchIds.length
+			? await db.select().from(fixtures).where(inArray(fixtures.matchId, matchIds))
+			: [];
+		const existingByMatchId = new Map(existingFixtures.map((f) => [f.matchId, f]));
 
-		// Map API matches to our fixture format
-		const fixtureValues = matches
-			.map((match: ApiMatch) => {
-				// Get team IDs by their API IDs
-				const homeTeamId = teamMap[match.homeTeam.id];
-				const awayTeamId = teamMap[match.awayTeam.id];
+		const fixturesToInsert: (typeof fixtures.$inferInsert)[] = [];
 
-				// Skip if we don't have a mapping for either team
-				if (!homeTeamId || !awayTeamId) {
-					// console.warn(`Skipping match ${match.id}: Could not find team mapping`);
-					return null;
-				}
+		for (const match of matches) {
+			// Get team IDs by their API IDs
+			const homeTeamId = teamMap[match.homeTeam.id];
+			const awayTeamId = teamMap[match.awayTeam.id];
 
-				// Get scores if available
-				const homeScore = match.score.fullTime.home !== null ? match.score.fullTime.home : null;
-				const awayScore = match.score.fullTime.away !== null ? match.score.fullTime.away : null;
+			// Skip if we don't have a mapping for either team
+			if (!homeTeamId || !awayTeamId) {
+				continue;
+			}
 
-				// Map API status to our status
-				const status = mapApiStatusToDbStatus(match.status);
+			// Get scores if available
+			const homeScore = match.score.fullTime.home !== null ? match.score.fullTime.home : null;
+			const awayScore = match.score.fullTime.away !== null ? match.score.fullTime.away : null;
 
-				return {
+			// Map API status to our status
+			const status = mapApiStatusToDbStatus(match.status);
+			const matchId = match.id.toString();
+			const existing = existingByMatchId.get(matchId);
+
+			if (existing) {
+				// Update the existing fixture in place (keeps its id, so predictions stay intact)
+				await db
+					.update(fixtures)
+					.set({
+						weekId: parseInt(weekId),
+						season,
+						homeTeamId,
+						awayTeamId,
+						homeScore,
+						awayScore,
+						matchDate: new Date(match.utcDate),
+						status,
+						lastUpdated: new Date()
+						// pointsMultiplier intentionally left untouched
+					})
+					.where(eq(fixtures.id, existing.id));
+			} else {
+				fixturesToInsert.push({
 					id: randomUUID(),
-					matchId: match.id.toString(), // Use the API match ID as our matchId
+					matchId, // Use the API match ID as our matchId
 					weekId: parseInt(weekId),
-					season: season, // Add the season parameter
+					season, // Add the season parameter
 					homeTeamId,
 					awayTeamId,
 					homeScore,
@@ -367,15 +393,15 @@ export async function seedFixturesWithSeasonYear(season: string = '2026-27'): Pr
 					matchDate: new Date(match.utcDate),
 					pointsMultiplier: 1,
 					status
-				};
-			})
-			.filter((fixture): fixture is NonNullable<typeof fixture> => fixture !== null);
+				});
+			}
+		}
 
-		// Insert fixtures to database
-		if (fixtureValues.length > 0) {
-			await db.insert(fixtures).values(fixtureValues);
+		// Insert brand-new fixtures to database
+		if (fixturesToInsert.length > 0) {
+			await db.insert(fixtures).values(fixturesToInsert);
 
-			// Set random multipliers for this week's fixtures
+			// Only randomize multipliers when this week is being seeded for the first time
 			await setRandomMultipliersForWeek(parseInt(weekId));
 		}
 	}

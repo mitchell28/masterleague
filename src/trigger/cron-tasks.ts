@@ -512,3 +512,45 @@ export const seasonBootstrap = schedules.task({
 		};
 	}
 });
+
+// Database backup task — nightly safety-net export of core app data (teams, fixtures,
+// predictions, league tables, orgs, members) emailed as a gzipped JSON snapshot.
+// Supabase's free tier has zero automatic backups, so this is a lightweight fallback
+// to avoid a repeat of a full, unrecoverable data-loss incident.
+export const databaseBackup = schedules.task({
+	id: 'database-backup',
+	cron: '0 3 * * *', // Daily at 3 AM UTC (quiet time)
+	run: async (payload) => {
+		console.log('💾 Running nightly database backup...');
+
+		const baseUrl = getBaseUrl();
+		const cronSecret = process.env.CRON_SECRET;
+
+		if (!cronSecret) {
+			throw new Error('CRON_SECRET is not set - refusing to run unauthenticated backup request');
+		}
+
+		const response = await fetch(`${baseUrl}/api/cron/database-backup`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				authorization: `Bearer ${cronSecret}`
+			}
+		});
+
+		if (!response.ok) {
+			const errorBody = await response.text().catch(() => '');
+			throw new Error(`Database backup failed: ${response.statusText} ${errorBody}`);
+		}
+
+		const result = await response.json();
+		console.log('💾 Database backup completed:', result);
+
+		return {
+			success: true,
+			timestamp: new Date().toISOString(),
+			scheduleId: payload.scheduleId,
+			result
+		};
+	}
+});

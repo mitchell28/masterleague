@@ -1,5 +1,5 @@
 import * as dotenv from 'dotenv';
-import { teams, fixtures, predictions } from '$lib/server/db/schema';
+import { teams, fixtures } from '$lib/server/db/schema';
 import { eq, inArray } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '$lib/server/db';
@@ -43,27 +43,6 @@ interface ApiMatch {
 			away: number | null;
 		};
 	};
-}
-
-/**
- * Delete fixtures for a specific week
- */
-async function deleteFixturesByWeek(weekId: number): Promise<void> {
-	// First, get the IDs of all fixtures for this week
-	const weekFixtures = await db
-		.select({ id: fixtures.id })
-		.from(fixtures)
-		.where(eq(fixtures.weekId, weekId));
-	const fixtureIds = weekFixtures.map((fixture) => fixture.id);
-
-	if (fixtureIds.length > 0) {
-		// Delete any predictions that reference these fixtures
-		await db.delete(predictions).where(inArray(predictions.fixtureId, fixtureIds));
-		console.log(`   Deleted predictions for ${fixtureIds.length} fixtures in week ${weekId}`);
-	}
-
-	// Now it's safe to delete the fixtures
-	await db.delete(fixtures).where(eq(fixtures.weekId, weekId));
 }
 
 /**
@@ -137,8 +116,10 @@ async function seedFixtures() {
 			throw new Error('FOOTBALL_DATA_API_KEY not found in environment variables');
 		}
 
-		// First, fetch teams to get the mapping
-		const TEAMS_API_URL = `https://api.football-data.org/v4/competitions/PL/teams`;
+		// First, fetch teams to get the mapping (scoped to this season, since the roster
+		// changes each year via promotion/relegation - fetching without a season param only
+		// returns the *current* season's teams, which breaks mapping when re-seeding a past season)
+		const TEAMS_API_URL = `https://api.football-data.org/v4/competitions/PL/teams?season=${apiSeason}`;
 		const teamsResponse = await fetch(TEAMS_API_URL, {
 			headers: {
 				'X-Auth-Token': FOOTBALL_DATA_API_KEY
@@ -224,62 +205,109 @@ async function seedFixtures() {
 			const matches = matchesByWeek[weekId];
 			console.log(`Processing week ${weekId}: ${matches.length} matches`);
 
-			// Clear existing fixtures for this week
-			await deleteFixturesByWeek(parseInt(weekId));
+			// Look up any fixtures we already have for these matches (by matchId, which is stable
+			// and unique per football-data.org match) so we can update them in place instead of
+			// deleting and re-inserting. This preserves fixture IDs, and therefore any predictions
+			// and points already recorded against them (including graded/"sold" ones).
+			const matchIds = matches.map((match: ApiMatch) => match.id.toString());
+			const existingFixtures = matchIds.length
+				? await db.select().from(fixtures).where(inArray(fixtures.matchId, matchIds))
+				: [];
+			const existingByMatchId = new Map(existingFixtures.map((f) => [f.matchId, f]));
 
-			// Map API matches to our fixture format
-			const fixtureValues = matches
-				.map((match: ApiMatch) => {
-					// Get team IDs by their API IDs
-					const homeTeamId = teamMap[match.homeTeam.id];
-					const awayTeamId = teamMap[match.awayTeam.id];
+			const fixtureValues: Array<{
+				id: string;
+				matchId: string;
+				weekId: number;
+				season: string;
+				homeTeamId: string;
+				awayTeamId: string;
+				homeScore: number | null;
+				awayScore: number | null;
+				matchDate: Date;
+				pointsMultiplier: number;
+				status: string;
+			}> = [];
+			let updatedCount = 0;
 
-					// Skip if we don't have a mapping for either team
-					if (!homeTeamId || !awayTeamId) {
-						console.warn(`⚠️  Skipping match ${match.id}: Missing team mapping`);
-						console.warn(
-							`     ${match.homeTeam.name} (${match.homeTeam.tla}) vs ${match.awayTeam.name} (${match.awayTeam.tla})`
-						);
-						console.warn(
-							`     Home team mapped: ${!!homeTeamId}, Away team mapped: ${!!awayTeamId}`
-						);
-						return null;
-					}
+			for (const match of matches) {
+				// Get team IDs by their API IDs
+				const homeTeamId = teamMap[match.homeTeam.id];
+				const awayTeamId = teamMap[match.awayTeam.id];
 
-					// Get scores if available
-					const homeScore = match.score.fullTime.home !== null ? match.score.fullTime.home : null;
-					const awayScore = match.score.fullTime.away !== null ? match.score.fullTime.away : null;
+				// Skip if we don't have a mapping for either team
+				if (!homeTeamId || !awayTeamId) {
+					console.warn(`⚠️  Skipping match ${match.id}: Missing team mapping`);
+					console.warn(
+						`     ${match.homeTeam.name} (${match.homeTeam.tla}) vs ${match.awayTeam.name} (${match.awayTeam.tla})`
+					);
+					console.warn(`     Home team mapped: ${!!homeTeamId}, Away team mapped: ${!!awayTeamId}`);
+					continue;
+				}
 
-					// Map API status to our status
-					let status = 'SCHEDULED';
-					if (match.status === 'FINISHED') {
-						status = 'FINISHED';
-					} else if (['IN_PLAY', 'PAUSED', 'SUSPENDED'].includes(match.status)) {
-						status = 'IN_PLAY';
-					}
+				// Get scores if available
+				const homeScore = match.score.fullTime.home !== null ? match.score.fullTime.home : null;
+				const awayScore = match.score.fullTime.away !== null ? match.score.fullTime.away : null;
 
-					return {
+				// Map API status to our status
+				let status = 'SCHEDULED';
+				if (match.status === 'FINISHED') {
+					status = 'FINISHED';
+				} else if (['IN_PLAY', 'PAUSED', 'SUSPENDED'].includes(match.status)) {
+					status = 'IN_PLAY';
+				}
+
+				const matchId = match.id.toString();
+				const existing = existingByMatchId.get(matchId);
+
+				if (existing) {
+					// Update the existing fixture in place - keeps its id, so any predictions
+					// (and their points) stay intact.
+					await db
+						.update(fixtures)
+						.set({
+							weekId: parseInt(weekId),
+							season,
+							homeTeamId,
+							awayTeamId,
+							homeScore,
+							awayScore,
+							matchDate: new Date(match.utcDate),
+							status,
+							lastUpdated: new Date()
+							// pointsMultiplier intentionally left untouched
+						})
+						.where(eq(fixtures.id, existing.id));
+					updatedCount++;
+				} else {
+					fixtureValues.push({
 						id: randomUUID(),
-						matchId: match.id.toString(),
+						matchId,
 						weekId: parseInt(weekId),
-						season: season, // Add the season value
+						season,
 						homeTeamId,
 						awayTeamId,
 						homeScore,
 						awayScore,
-						matchDate: new Date(match.utcDate), // Convert string to Date object for timestamp field
-						pointsMultiplier: 1, // Default multiplier, will be updated after insertion
+						matchDate: new Date(match.utcDate),
+						pointsMultiplier: 1,
 						status
-					};
-				})
-				.filter((fixture): fixture is NonNullable<typeof fixture> => fixture !== null);
+					});
+				}
+			}
 
-			// Insert fixtures into database
+			if (updatedCount > 0) {
+				console.log(
+					`Updated ${updatedCount} existing fixtures for week ${weekId} (predictions preserved)`
+				);
+			}
+
+			// Insert brand-new fixtures into database
 			if (fixtureValues.length > 0) {
 				await db.insert(fixtures).values(fixtureValues);
-				console.log(`Inserted ${fixtureValues.length} fixtures for week ${weekId}`);
+				console.log(`Inserted ${fixtureValues.length} new fixtures for week ${weekId}`);
 
-				// Set random multipliers for this week's fixtures
+				// Only randomize multipliers when this week is being seeded for the first time
 				await setRandomMultipliersForWeek(parseInt(weekId));
 			}
 		}
