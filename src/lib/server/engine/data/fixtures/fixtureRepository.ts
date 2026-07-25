@@ -3,6 +3,7 @@ import { fixtures, predictions } from '../../../db/schema';
 import { db } from '../../../db';
 import { eq, inArray as drizzleInArray, and, gt, or } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 /**
  * Get all fixtures for a specific week
@@ -90,10 +91,16 @@ export async function deleteFixturesByWeek(weekId: number, season: string): Prom
 /**
  * Set random multipliers for fixtures in a specific week
  */
-export async function setRandomMultipliersForWeek(weekId: number): Promise<void> {
+export async function setRandomMultipliersForWeek(
+	weekId: number,
+	season: string = CURRENT_SEASON
+): Promise<void> {
 	try {
 		// Get all fixtures for the week
-		const weekFixtures = await db.select().from(fixtures).where(eq(fixtures.weekId, weekId));
+		const weekFixtures = await db
+			.select()
+			.from(fixtures)
+			.where(and(eq(fixtures.weekId, weekId), eq(fixtures.season, season)));
 
 		if (weekFixtures.length === 0) {
 			return;
@@ -105,9 +112,12 @@ export async function setRandomMultipliersForWeek(weekId: number): Promise<void>
 		// If special multipliers already exist, reset all to 1 first
 		if (specialMultipliers.length > 0) {
 			console.log(
-				`Resetting multipliers for week ${weekId} - found ${specialMultipliers.length} special multipliers`
+				`Resetting multipliers for ${season} week ${weekId} - found ${specialMultipliers.length} special multipliers`
 			);
-			await db.update(fixtures).set({ pointsMultiplier: 1 }).where(eq(fixtures.weekId, weekId));
+			await db
+				.update(fixtures)
+				.set({ pointsMultiplier: 1 })
+				.where(and(eq(fixtures.weekId, weekId), eq(fixtures.season, season)));
 		}
 
 		// Choose one fixture for triple points (3x)
@@ -131,10 +141,10 @@ export async function setRandomMultipliersForWeek(weekId: number): Promise<void>
 			.where(eq(fixtures.id, weekFixtures[doublePointsIndex].id));
 
 		console.log(
-			`Set multipliers for week ${weekId}: 3x for fixture ${weekFixtures[triplePointsIndex].id}, 2x for fixture ${weekFixtures[doublePointsIndex].id}`
+			`Set multipliers for ${season} week ${weekId}: 3x for fixture ${weekFixtures[triplePointsIndex].id}, 2x for fixture ${weekFixtures[doublePointsIndex].id}`
 		);
 	} catch (error) {
-		console.error(`Error setting multipliers for week ${weekId}:`, error);
+		console.error(`Error setting multipliers for ${season} week ${weekId}:`, error);
 	}
 }
 

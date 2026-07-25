@@ -5,7 +5,7 @@
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth/auth-schema';
 import { fixtures, leagueTable, leaderboardMeta } from '$lib/server/db/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, inArray, isNull, or } from 'drizzle-orm';
 import {
 	LeaderboardCache,
 	LeaderboardLock,
@@ -62,6 +62,28 @@ export interface RecalculationResult {
 	executionTime: number;
 	fromCache: boolean;
 	message: string;
+}
+
+async function excludeBannedUsers(entries: LeaderboardEntry[]): Promise<LeaderboardEntry[]> {
+	if (entries.length === 0) return entries;
+
+	const visibleUsers = await db
+		.select({ id: user.id })
+		.from(user)
+		.where(
+			and(
+				inArray(
+					user.id,
+					entries.map((entry) => entry.userId)
+				),
+				or(eq(user.banned, false), isNull(user.banned))
+			)
+		);
+	const visibleUserIds = new Set(visibleUsers.map((visibleUser) => visibleUser.id));
+
+	return entries
+		.filter((entry) => visibleUserIds.has(entry.userId))
+		.map((entry, index) => ({ ...entry, position: index + 1 }));
 }
 
 /**
@@ -157,7 +179,13 @@ export async function recalculateLeaderboard(
 				})
 				.from(leagueTable)
 				.innerJoin(user, eq(leagueTable.userId, user.id))
-				.where(and(eq(leagueTable.organizationId, organizationId), eq(leagueTable.season, season)))
+				.where(
+					and(
+						eq(leagueTable.organizationId, organizationId),
+						eq(leagueTable.season, season),
+						or(eq(user.banned, false), isNull(user.banned))
+					)
+				)
 				.orderBy(
 					desc(leagueTable.totalPoints),
 					desc(leagueTable.correctScorelines),
@@ -275,7 +303,7 @@ export async function getLeaderboard(
 	// Try to get from cache first (includes memory cache)
 	const cached = await LeaderboardCache.getData(organizationId, season);
 	if (cached && cached.entries.length > 0) {
-		return cached.entries;
+		return excludeBannedUsers(cached.entries);
 	}
 
 	// For cold starts: First try to get any existing data quickly (database)
@@ -323,7 +351,7 @@ export async function getLeaderboard(
 		// Try to get fresh cache data
 		const fresh = await LeaderboardCache.getData(organizationId, season);
 		if (fresh?.entries && fresh.entries.length > 0) {
-			return fresh.entries;
+			return excludeBannedUsers(fresh.entries);
 		}
 	}
 
@@ -352,7 +380,13 @@ async function getLeaderboardFromDatabase(
 		})
 		.from(leagueTable)
 		.innerJoin(user, eq(leagueTable.userId, user.id))
-		.where(and(eq(leagueTable.organizationId, organizationId), eq(leagueTable.season, season)))
+		.where(
+			and(
+				eq(leagueTable.organizationId, organizationId),
+				eq(leagueTable.season, season),
+				or(eq(user.banned, false), isNull(user.banned))
+			)
+		)
 		.orderBy(
 			desc(leagueTable.totalPoints),
 			desc(leagueTable.correctScorelines),

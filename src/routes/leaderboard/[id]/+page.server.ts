@@ -1,8 +1,10 @@
 import { db } from '$lib/server/db';
 import { predictions as predictionsTable, fixtures } from '$lib/server/db/schema';
-import { eq, and, gte, desc } from 'drizzle-orm';
+import { user } from '$lib/server/db/auth/auth-schema';
+import { eq, and, gte, desc, isNull, or } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 export const load = (async ({ params, locals }) => {
 	// Check for authentication
@@ -12,13 +14,27 @@ export const load = (async ({ params, locals }) => {
 
 	const userId = params.id;
 	const currentDate = new Date();
+	const leaderboardUser = await db.query.user.findFirst({
+		where: and(eq(user.id, userId), or(eq(user.banned, false), isNull(user.banned))),
+		columns: { id: true }
+	});
+
+	if (!leaderboardUser) {
+		throw error(404, 'User not found');
+	}
 
 	// First try to find the current week with upcoming or in-play fixtures
 	const upcomingWeek = await db
 		.selectDistinct({ weekId: fixtures.weekId })
 		.from(fixtures)
 		.innerJoin(predictionsTable, eq(predictionsTable.fixtureId, fixtures.id))
-		.where(and(eq(predictionsTable.userId, userId), gte(fixtures.matchDate, currentDate)))
+		.where(
+			and(
+				eq(predictionsTable.userId, userId),
+				eq(fixtures.season, CURRENT_SEASON),
+				gte(fixtures.matchDate, currentDate)
+			)
+		)
 		.orderBy(fixtures.weekId)
 		.limit(1)
 		.then((rows) => rows[0]?.weekId);
@@ -32,7 +48,7 @@ export const load = (async ({ params, locals }) => {
 		.selectDistinct({ weekId: fixtures.weekId })
 		.from(fixtures)
 		.innerJoin(predictionsTable, eq(predictionsTable.fixtureId, fixtures.id))
-		.where(eq(predictionsTable.userId, userId))
+		.where(and(eq(predictionsTable.userId, userId), eq(fixtures.season, CURRENT_SEASON)))
 		.orderBy(desc(fixtures.weekId))
 		.limit(1)
 		.then((rows) => rows[0]?.weekId);
@@ -45,6 +61,7 @@ export const load = (async ({ params, locals }) => {
 	const firstWeek = await db
 		.selectDistinct({ weekId: fixtures.weekId })
 		.from(fixtures)
+		.where(eq(fixtures.season, CURRENT_SEASON))
 		.orderBy(fixtures.weekId)
 		.limit(1)
 		.then((rows) => rows[0]?.weekId);

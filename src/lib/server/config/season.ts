@@ -4,7 +4,7 @@
  * To move to a new season, no code changes are needed - just set these env vars
  * (e.g. in `.env` locally, or your hosting provider's dashboard in production) and restart:
  *
- *   SEASON_START_YEAR=2027        # drives CURRENT_SEASON ("2027-28") and PREVIOUS_SEASON ("2026-27")
+ *   CURRENT_SEASON=2027-28        # drives CURRENT_SEASON and derives PREVIOUS_SEASON ("2026-27")
  *   SEASON_START_DATE=2027-08-13  # official season kickoff date
  *   SEASON_END_DATE=2028-05-24    # official season end date
  *   SEASON_TOTAL_WEEKS=38         # optional, defaults to 38
@@ -13,7 +13,7 @@
  * if you'd rather bake the new season into the codebase than manage it via environment variables.
  */
 
-const DEFAULT_SEASON_START_YEAR = 2026;
+const DEFAULT_CURRENT_SEASON = '2026-27';
 const DEFAULT_SEASON_START_DATE = '2026-08-14'; // Friday, 14 Aug 2026
 const DEFAULT_SEASON_END_DATE = '2027-05-23'; // Sunday, 23 May 2027
 const DEFAULT_TOTAL_WEEKS = 38;
@@ -23,12 +23,23 @@ function seasonLabel(startYear: number): string {
 	return `${startYear}-${String((startYear + 1) % 100).padStart(2, '0')}`;
 }
 
-const seasonStartYear = Number(process.env.SEASON_START_YEAR) || DEFAULT_SEASON_START_YEAR;
+function configuredCurrentSeason(): string {
+	const configuredSeason = process.env.CURRENT_SEASON;
+	if (configuredSeason && /^\d{4}-\d{2}$/.test(configuredSeason)) return configuredSeason;
 
-/** e.g. '2026-27' - auto-derived from SEASON_START_YEAR */
-export const CURRENT_SEASON = seasonLabel(seasonStartYear);
-/** e.g. '2025-26' - auto-derived as the year before SEASON_START_YEAR */
-export const PREVIOUS_SEASON = seasonLabel(seasonStartYear - 1);
+	// Backward compatibility for environments using the previous setting.
+	const configuredStartYear = Number(process.env.SEASON_START_YEAR);
+	if (Number.isInteger(configuredStartYear) && configuredStartYear > 0) {
+		return seasonLabel(configuredStartYear);
+	}
+
+	return DEFAULT_CURRENT_SEASON;
+}
+
+/** e.g. '2026-27' - the single global season identity used across the app. */
+export const CURRENT_SEASON = configuredCurrentSeason();
+/** e.g. '2025-26' - derived automatically from CURRENT_SEASON. */
+export const PREVIOUS_SEASON = seasonLabel(Number(CURRENT_SEASON.slice(0, 4)) - 1);
 
 export interface SeasonConfig {
 	startDate: Date;

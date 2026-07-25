@@ -50,8 +50,6 @@ export const load = (async ({ locals, url, parent }) => {
 		throw redirect(302, '/auth/verify-email');
 	}
 
-	const userId = locals.user.id;
-
 	// Show CURRENT_SEASON once it's in-season, or once next season's fixtures are already
 	// seeded during pre-season (predictions are open ahead of kickoff) - otherwise fall back
 	// to the previous season's final standings.
@@ -64,14 +62,6 @@ export const load = (async ({ locals, url, parent }) => {
 	// Get week filter from URL params (null = overview/all weeks)
 	const weekParam = url.searchParams.get('week');
 	const selectedWeek = weekParam ? parseInt(weekParam, 10) : null;
-
-	const cacheKey = `leaderboard:${userId}:${displaySeason}:week-${selectedWeek || 'all'}`;
-
-	// Try cache first (5 minute TTL)
-	const cached = getCached(cacheKey);
-	if (cached) {
-		return cached;
-	}
 
 	// Get the default organization with caching
 	const orgCacheKey = 'default-org';
@@ -98,7 +88,6 @@ export const load = (async ({ locals, url, parent }) => {
 			selectedWeek: null,
 			weeklyPointsBreakdown: []
 		};
-		setCache(cacheKey, fallbackData, 60000); // 1 minute for empty state
 		return fallbackData;
 	}
 
@@ -318,8 +307,6 @@ export const load = (async ({ locals, url, parent }) => {
 			currentUserId: locals.user.id
 		};
 
-		// Cache the result for 5 minutes
-		setCache(cacheKey, result, 300000);
 		return result;
 	} catch (error) {
 		console.error('Error loading leaderboard:', error);
@@ -343,8 +330,6 @@ export const load = (async ({ locals, url, parent }) => {
 			currentUserId: locals.user.id
 		};
 
-		// Short cache for error state
-		setCache(cacheKey, errorResult, 30000); // 30 seconds
 		return errorResult;
 	}
 }) satisfies PageServerLoad;

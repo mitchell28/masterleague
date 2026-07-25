@@ -1,10 +1,11 @@
 import { db } from '$lib/server/db';
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { and, eq, asc, inArray, isNull } from 'drizzle-orm';
+import { and, eq, asc, inArray, isNull, or } from 'drizzle-orm';
 import { fixtures, predictions, leagueTable, teams } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth/auth-schema';
 import { checkAndUpdateRecentFixtures } from '$lib/server/engine/data/predictions';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 export const load = (async ({ params, locals }) => {
 	// Check if user is authenticated - using session instead of user.id
@@ -33,7 +34,7 @@ export const load = (async ({ params, locals }) => {
 				lastUpdated: fixtures.lastUpdated
 			})
 			.from(fixtures)
-			.where(eq(fixtures.weekId, weekId))
+			.where(and(eq(fixtures.weekId, weekId), eq(fixtures.season, CURRENT_SEASON)))
 			.limit(50);
 
 		const hasActiveFixtures = weekFixtures.some(
@@ -61,7 +62,7 @@ export const load = (async ({ params, locals }) => {
 
 	// Get user information
 	const userResult = await db.query.user.findFirst({
-		where: eq(user.id, userId),
+		where: and(eq(user.id, userId), or(eq(user.banned, false), isNull(user.banned))),
 		columns: {
 			id: true,
 			name: true,
@@ -75,7 +76,7 @@ export const load = (async ({ params, locals }) => {
 
 	// Get league entry for this user
 	const leagueEntry = await db.query.leagueTable.findFirst({
-		where: eq(leagueTable.userId, userId)
+		where: and(eq(leagueTable.userId, userId), eq(leagueTable.season, CURRENT_SEASON))
 	});
 
 	// We'll calculate real-time stats from actual predictions data later
@@ -95,6 +96,7 @@ export const load = (async ({ params, locals }) => {
 	const allWeeks = await db
 		.selectDistinct({ weekId: fixtures.weekId })
 		.from(fixtures)
+		.where(eq(fixtures.season, CURRENT_SEASON))
 		.then((rows) => rows.map((row) => row.weekId))
 		.then((weeks) => weeks.sort((a, b) => a - b));
 
@@ -103,7 +105,7 @@ export const load = (async ({ params, locals }) => {
 		const weekFixturesData = await db
 			.select()
 			.from(fixtures)
-			.where(eq(fixtures.weekId, weekId))
+			.where(and(eq(fixtures.weekId, weekId), eq(fixtures.season, CURRENT_SEASON)))
 			.orderBy(asc(fixtures.matchDate));
 
 		// Get fixture IDs for more targeted prediction fetching
@@ -478,7 +480,7 @@ export const load = (async ({ params, locals }) => {
 							await db
 								.select({ id: fixtures.id })
 								.from(fixtures)
-								.where(eq(fixtures.weekId, weekId))
+								.where(and(eq(fixtures.weekId, weekId), eq(fixtures.season, CURRENT_SEASON)))
 								.then((rows) => rows.map((r) => r.id))
 						)
 					)
@@ -490,7 +492,7 @@ export const load = (async ({ params, locals }) => {
 					pointsMultiplier: fixtures.pointsMultiplier
 				})
 				.from(fixtures)
-				.where(eq(fixtures.weekId, weekId));
+				.where(and(eq(fixtures.weekId, weekId), eq(fixtures.season, CURRENT_SEASON)));
 
 			const fixtureMultiplierMap = new Map();
 			weekFixtures.forEach((fixture) => {
@@ -526,7 +528,9 @@ export const load = (async ({ params, locals }) => {
 				totalPoints,
 				correctScorelines,
 				correctOutcomes,
-				incorrectPredictions
+				incorrectPredictions,
+				correctScorePoints: 0,
+				correctOutcomePoints: 0
 			};
 
 			console.log(`Fallback weekly stats for user ${userId}, week ${weekId}:`, stats);

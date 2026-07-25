@@ -3,8 +3,9 @@ import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { fixtures, teams } from '$lib/server/db/schema';
 import { setRandomMultipliersForWeek } from '$lib/server/engine/data/fixtures/fixtureRepository';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { CURRENT_SEASON } from '$lib/server/config/season';
 
 const homeTeam = alias(teams, 'homeTeam');
 const awayTeam = alias(teams, 'awayTeam');
@@ -22,7 +23,7 @@ async function getWeekFixtures(week: number) {
 		.from(fixtures)
 		.innerJoin(homeTeam, eq(fixtures.homeTeamId, homeTeam.id))
 		.innerJoin(awayTeam, eq(fixtures.awayTeamId, awayTeam.id))
-		.where(eq(fixtures.weekId, week))
+		.where(and(eq(fixtures.weekId, week), eq(fixtures.season, CURRENT_SEASON)))
 		.orderBy(fixtures.matchDate);
 }
 
@@ -93,7 +94,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		);
 	}
 
-	await setRandomMultipliersForWeek(week);
+	await setRandomMultipliersForWeek(week, CURRENT_SEASON);
 
 	const updated = await getWeekFixtures(week);
 	const triple = updated.find((f) => f.pointsMultiplier === 3);

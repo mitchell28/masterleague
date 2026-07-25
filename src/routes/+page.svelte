@@ -17,7 +17,7 @@
 	let totalPlayers = $derived(data.totalPlayers ?? 0);
 	let seasonState = $derived(data.seasonState ?? 'in-season');
 	let isPreSeason = $derived(seasonState === 'pre-season');
-	let displaySeason = $derived((data.currentSeason ?? '2026-27').replace('-', '/'));
+	let displaySeason = $derived(data.currentSeason?.replace('-', '/') ?? '');
 
 	// Live countdown to kickoff — recomputed reactively as `now` ticks every minute
 	let now = $state(Date.now());

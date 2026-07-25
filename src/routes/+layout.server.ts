@@ -12,7 +12,7 @@ import {
 import { db } from '$lib/server/db';
 import { leagueTable, fixtures } from '$lib/server/db/schema';
 import { user as authUser, organization } from '$lib/server/db/auth/auth-schema';
-import { eq, desc, and, count } from 'drizzle-orm';
+import { eq, desc, and, count, isNull, or } from 'drizzle-orm';
 
 export const load: LayoutServerLoad = async ({ url, locals }) => {
 	// Compute season state on every request (cheap date comparison, no caching needed)
@@ -51,7 +51,7 @@ export const load: LayoutServerLoad = async ({ url, locals }) => {
 	// Previous season podium - cache separately (only relevant during off-season)
 	let previousSeasonPodium: { name: string; totalPoints: number; position: number }[] = [];
 	if (seasonState !== 'in-season') {
-		const podiumCacheKey = `layout:podium:${PREVIOUS_SEASON}`;
+		const podiumCacheKey = `layout:podium:${PREVIOUS_SEASON}:visible-v2`;
 		const cachedPodium = lightCache.stable.get(podiumCacheKey);
 		if (cachedPodium) {
 			previousSeasonPodium = cachedPodium as typeof previousSeasonPodium;
@@ -74,7 +74,8 @@ export const load: LayoutServerLoad = async ({ url, locals }) => {
 						.where(
 							and(
 								eq(leagueTable.season, PREVIOUS_SEASON),
-								eq(leagueTable.organizationId, defaultOrg[0].id)
+								eq(leagueTable.organizationId, defaultOrg[0].id),
+								or(eq(authUser.banned, false), isNull(authUser.banned))
 							)
 						)
 						.orderBy(desc(leagueTable.totalPoints))
