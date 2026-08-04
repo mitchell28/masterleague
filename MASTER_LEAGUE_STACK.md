@@ -6,13 +6,13 @@ Everything used in Master League, with Next.js equivalents where relevant.
 
 ## APIs & External Services
 
-| Service               | What it does                                                                                       | Link / Details                                                                                |
-| --------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| **football-data.org** | Premier League fixtures, live scores, match statuses                                               | Free tier available, **10 req/min rate limit** — you'll need a queue system                   |
-| **Stripe**            | Subscriptions & payments (Basic/Pro/Enterprise plans, 14-day trials)                               | `stripe` npm package, webhook handling for lifecycle events                                   |
-| **Resend**            | Transactional email (OTP codes, prediction reminders, welcome emails)                              | `resend` npm package, sends from custom domain                                                |
-| **Sanity**            | Headless CMS for blog/content pages                                                                | `@sanity/client`, GROQ query language, visual editing, image CDN                              |
-| **Trigger.dev v4**    | Background cron jobs (live scores every 2min, leaderboard updates every 15min, daily fixture sync) | Next.js alternative: **Inngest**, **Trigger.dev** (also supports Next.js), or **Vercel Cron** |
+| Service                      | What it does                                                                                       | Link / Details                                                                                |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **football-data.org**        | Premier League fixtures, live scores, match statuses                                               | Free tier available, **10 req/min rate limit** — you'll need a queue system                   |
+| **Stripe**                   | Subscriptions & payments (Basic/Pro/Enterprise plans, 14-day trials)                               | `stripe` npm package, webhook handling for lifecycle events                                   |
+| **Cloudflare Email Service** | Transactional email (OTP codes, prediction reminders, welcome emails)                              | REST API from the Vercel deployment, sends from `mail.masterleague.app`                       |
+| **Sanity**                   | Headless CMS for blog/content pages                                                                | `@sanity/client`, GROQ query language, visual editing, image CDN                              |
+| **Trigger.dev v4**           | Background cron jobs (live scores every 2min, leaderboard updates every 15min, daily fixture sync) | Next.js alternative: **Inngest**, **Trigger.dev** (also supports Next.js), or **Vercel Cron** |
 
 ---
 
@@ -140,7 +140,8 @@ STRIPE_SECRET_KEY=sk_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 
 # Email
-RESEND_API_KEY=re_...
+CLOUDFLARE_ACCOUNT_ID=...
+CLOUDFLARE_EMAIL_API_TOKEN=...
 
 # CMS (optional — only if using Sanity)
 PUBLIC_SANITY_STUDIO_PROJECT_ID=...
@@ -156,7 +157,7 @@ TRIGGER_API_KEY=...
 
 1. **football-data.org** — free API key for Premier League data
 2. **Stripe** — payments & subscriptions
-3. **Resend** — email delivery (free tier: 3k emails/month)
+3. **Cloudflare Email Service** — transactional email delivery
 4. **Sanity** — CMS for blog content (free tier available, optional)
 5. **Trigger.dev** or **Inngest** — background jobs/cron
 6. **PostgreSQL host** — Neon / Supabase / Railway (all have free tiers)
@@ -214,6 +215,7 @@ This is the order you should build it in. Each phase builds on the last. Don't s
    - **NextAuth / Auth.js** (most popular in Next.js ecosystem)
    - **Clerk** (easiest, hosted, but costs money at scale)
 2. **If using Better Auth**:
+
    ```bash
    npm install better-auth
    ```
@@ -222,7 +224,9 @@ This is the order you should build it in. Each phase builds on the last. Don't s
    - Configure Drizzle adapter (same schema approach)
    - Add email OTP plugin for verification
    - Auth tables (user, session, account, verification) are auto-created
+
 3. **If using NextAuth**:
+
    ```bash
    npm install next-auth@beta
    ```
@@ -230,17 +234,16 @@ This is the order you should build it in. Each phase builds on the last. Don't s
    - Set up in `auth.ts` at project root
    - Use Drizzle adapter: `@auth/drizzle-adapter`
    - Configure email provider for OTP
+
 4. **Build auth pages**:
    - `/auth/login` — email + password form
    - `/auth/register` — signup form
    - `/auth/verify` — OTP code input
 5. **Add middleware** (`middleware.ts`) to protect routes — redirect to login if not authenticated
-6. **Set up Resend** for sending verification emails:
-   ```bash
-   npm install resend
-   ```
-
-   - Sign up at resend.com, get API key
+6. **Set up Cloudflare Email Service** for sending verification emails:
+   - Enable Email Sending for `mail.masterleague.app`
+   - Create an API token with Email Sending permission
+   - Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN`
    - Send OTP emails on signup
 
 **Done when**: You can register, get an email code, verify, log in, and see your session. Protected pages redirect to login.
@@ -394,7 +397,7 @@ This is the order you should build it in. Each phase builds on the last. Don't s
    - `/organizations/[slug]/leaderboard` — org-specific leaderboard
 4. **Default organization** — auto-assign new users to a "Global" org so they have somewhere to play immediately
 5. **Invitation system**:
-   - Send invite email via Resend
+   - Send invite email via Cloudflare Email Service
    - Invite link with token, expires in 48 hours
    - Accept flow: validate token → add as member → redirect to org
 
@@ -407,12 +410,14 @@ This is the order you should build it in. Each phase builds on the last. Don't s
 **Goal**: Organizations can subscribe to paid plans for extra features.
 
 1. **Set up Stripe**:
+
    ```bash
    npm install stripe
    ```
 
    - Create products and prices in Stripe dashboard (Basic, Pro, Enterprise)
    - Set up a webhook endpoint: `app/api/webhooks/stripe/route.ts`
+
 2. **Subscription flow**:
    - Org owner clicks "Upgrade" → redirect to Stripe Checkout
    - Stripe Checkout handles payment → webhook fires → update `subscriptions` table
@@ -437,6 +442,7 @@ This is the order you should build it in. Each phase builds on the last. Don't s
 **Goal**: Make it feel like a real product.
 
 1. **Email templates** — use **React Email** for nice HTML emails:
+
    ```bash
    npm install @react-email/components
    ```
@@ -444,6 +450,7 @@ This is the order you should build it in. Each phase builds on the last. Don't s
    - Welcome email on signup
    - Prediction reminder before gameweek deadline
    - Weekly results summary
+
 2. **Toast notifications** — `sonner` for React:
    ```bash
    npm install sonner
@@ -470,7 +477,7 @@ This is the order you should build it in. Each phase builds on the last. Don't s
    - Deploy — it just works with Next.js
 3. **Set up your domain** — point DNS to Vercel
 4. **Configure Stripe webhooks** — point to your production URL
-5. **Set up Resend domain** — verify your sending domain
+5. **Set up Cloudflare Email Service** — onboard `mail.masterleague.app` for Email Sending
 6. **Enable cron jobs** — Vercel Cron activates on deploy
 7. **Seed your database**:
    - Run team seed script
@@ -529,7 +536,7 @@ src/
 │   │   ├── predictions.ts            # Prediction processing
 │   │   └── leaderboard.ts           # Leaderboard recalculation
 │   ├── email/
-│   │   └── index.ts                  # Resend client + send helpers
+│   │   └── index.ts                  # Cloudflare Email Service client + send helpers
 │   ├── stripe/
 │   │   └── index.ts                  # Stripe client + helpers
 │   └── cache/
@@ -571,7 +578,7 @@ npm install react-hook-form @hookform/resolvers zod
 npm install stripe
 
 # Email
-npm install resend @react-email/components
+npm install @react-email/components
 
 # UI
 npm install tailwindcss lucide-react sonner motion recharts

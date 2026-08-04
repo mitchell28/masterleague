@@ -137,7 +137,8 @@ Required in `.env`:
 - `BETTER_AUTH_SECRET` - Auth encryption (32+ chars)
 - `FOOTBALL_DATA_API_KEY` - football-data.org API
 - `STRIPE_SECRET_KEY` - Stripe payments
-- `RESEND_API_KEY` - Email delivery
+- `CLOUDFLARE_ACCOUNT_ID` - Cloudflare account hosting Email Service
+- `CLOUDFLARE_EMAIL_API_TOKEN` - API token with Email Sending permission
 
 ## Common Gotchas
 

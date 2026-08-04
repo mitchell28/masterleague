@@ -6,11 +6,9 @@ import { stripe } from '@better-auth/stripe';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { db } from '../index';
-import { Resend } from 'resend';
 import { getEnvVar } from '../../utils/env';
+import { sendEmail } from '$lib/server/email';
 import { PUBLIC_BETTER_AUTH_URL } from '$env/static/public';
-
-const resend = new Resend(getEnvVar('RESEND_API_KEY'));
 
 // Initialize Stripe client
 const stripeClient = new Stripe(getEnvVar('STRIPE_SECRET_KEY')!, {
@@ -77,30 +75,12 @@ export const betterAuthOptions: BetterAuthOptions = {
 		autoSignIn: false, // We handle sign-in manually after OTP verification
 		sendResetPassword: async ({ user, url, token }, request) => {
 			try {
-				const emailResult = await resend.emails.send({
-					from: 'Master League <noreply@mail.masterleague.app>',
+				await sendEmail({
+					from: { address: 'noreply@mail.masterleague.app', name: 'Master League' },
 					to: user.email,
 					subject: 'Reset your Master League password',
 					text: `Click the link to reset your password: ${url}`
 				});
-
-				// Check for Resend API errors (like testing restrictions)
-				if (emailResult.error) {
-					console.error(`❌ [OTP] Resend API Error:`, emailResult.error);
-
-					// Handle specific Resend testing restrictions
-					const errorObj = emailResult.error as any;
-					if (errorObj.statusCode === 403 && errorObj.error?.includes('testing emails')) {
-						throw new Error(
-							`Email verification unavailable. Please contact support or use a different email address.`
-						);
-					}
-
-					// Throw the original error for other cases
-					throw new Error(
-						errorObj.error || errorObj.message || 'Failed to send verification email'
-					);
-				}
 			} catch (error) {
 				console.error(`❌ [OTP] Failed to send email to ${user.email}:`, error);
 				throw error;
@@ -162,8 +142,8 @@ export const betterAuthOptions: BetterAuthOptions = {
 				try {
 					const inviteLink = `${PUBLIC_BETTER_AUTH_URL}/accept-invitation/${data.id}`;
 
-					await resend.emails.send({
-						from: 'Master League <noreply@mail.masterleague.app>',
+					await sendEmail({
+						from: { address: 'noreply@mail.masterleague.app', name: 'Master League' },
 						to: data.email,
 						subject: `You've been invited to join ${data.organization.name}`,
 						html: `
@@ -201,8 +181,8 @@ export const betterAuthOptions: BetterAuthOptions = {
 				}
 
 				try {
-					const emailResult = await resend.emails.send({
-						from: 'Master League <noreply@mail.masterleague.app>',
+					await sendEmail({
+						from: { address: 'noreply@mail.masterleague.app', name: 'Master League' },
 						to: email,
 						subject:
 							type === 'email-verification'
@@ -221,24 +201,6 @@ export const betterAuthOptions: BetterAuthOptions = {
 						`,
 						text: `Your Master League verification code is: ${otp}. This code will expire in 5 minutes.`
 					});
-
-					// Check for Resend API errors (like testing restrictions)
-					if (emailResult.error) {
-						console.error(`❌ [OTP] Resend API Error:`, emailResult.error);
-
-						// Handle specific Resend testing restrictions
-						const errorObj = emailResult.error as any;
-						if (errorObj.statusCode === 403 && errorObj.error?.includes('testing emails')) {
-							throw new Error(
-								`Email verification unavailable. Please contact support or use a different email address.`
-							);
-						}
-
-						// Throw the original error for other cases
-						throw new Error(
-							errorObj.error || errorObj.message || 'Failed to send verification email'
-						);
-					}
 				} catch (error) {
 					console.error(`❌ [OTP] Failed to send email to ${email}:`, error);
 					throw error;

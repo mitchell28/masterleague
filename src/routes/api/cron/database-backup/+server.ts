@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { db } from '$lib/server/db/index.js';
 import { teams, fixtures, predictions, leagueTable } from '$lib/server/db/schema.js';
 import { organization, member } from '$lib/server/db/auth/auth-schema.js';
-import { Resend } from 'resend';
+import { sendEmail } from '$lib/server/email';
 import { getEnvVar } from '$lib/server/utils/env';
 import type { RequestHandler } from './$types.js';
 
@@ -12,7 +12,7 @@ import type { RequestHandler } from './$types.js';
  *
  * Nightly safety-net backup: exports the core app data (teams, fixtures, predictions,
  * league tables, organizations, members) as a gzipped JSON snapshot and emails it as an
- * attachment via Resend. This is NOT a substitute for real database backups (Supabase Pro
+ * attachment via Cloudflare Email Service. This is NOT a substitute for real database backups (Supabase Pro
  * plan / PITR) - it's a lightweight fallback for the free-tier plan, which has none.
  *
  * Deliberately excludes auth tables that hold credentials/session secrets (user, session,
@@ -62,28 +62,23 @@ export const POST: RequestHandler = async ({ request }) => {
 		const jsonBuffer = Buffer.from(JSON.stringify(snapshot), 'utf-8');
 		const gzipped = gzipSync(jsonBuffer);
 
-		const resendApiKey = getEnvVar('RESEND_API_KEY');
 		const backupEmailTo = getEnvVar('BACKUP_EMAIL_TO');
 
-		if (!resendApiKey || !backupEmailTo) {
+		if (!backupEmailTo) {
 			return json(
 				{
 					success: false,
-					error: 'Missing RESEND_API_KEY or BACKUP_EMAIL_TO env vars',
+					error: 'Missing BACKUP_EMAIL_TO env var',
 					counts: snapshot.counts
 				},
 				{ status: 500 }
 			);
 		}
 
-		const resend = new Resend(resendApiKey);
 		const dateStamp = new Date().toISOString().split('T')[0];
 
-		// Uses Resend's shared sandbox sender rather than the custom domain used elsewhere
-		// in the app, since backup delivery must not depend on custom domain verification
-		// status - if that lapses, this is the one email that still has to get through.
-		const emailResult = await resend.emails.send({
-			from: 'Master League Backups <onboarding@resend.dev>',
+		await sendEmail({
+			from: { address: 'backups@mail.masterleague.app', name: 'Master League Backups' },
 			to: backupEmailTo,
 			subject: `Master League DB backup - ${dateStamp}`,
 			html: `<p>Nightly database backup for ${dateStamp}.</p>
@@ -99,17 +94,12 @@ export const POST: RequestHandler = async ({ request }) => {
 			attachments: [
 				{
 					filename: `masterleague-backup-${dateStamp}.json.gz`,
-					content: gzipped.toString('base64')
+					content: gzipped.toString('base64'),
+					type: 'application/gzip',
+					disposition: 'attachment'
 				}
 			]
 		});
-
-		if (emailResult.error) {
-			return json(
-				{ success: false, error: emailResult.error.message, counts: snapshot.counts },
-				{ status: 500 }
-			);
-		}
 
 		return json({
 			success: true,

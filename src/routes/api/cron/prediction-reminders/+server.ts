@@ -5,11 +5,8 @@ import { fixtures, predictions } from '$lib/server/db/schema';
 import { user as authUser } from '$lib/server/db/auth/auth-schema';
 import { eq, and, sql, inArray } from 'drizzle-orm';
 import { getCurrentWeek } from '$lib/server/engine/data/fixtures';
-import { Resend } from 'resend';
-import { getEnvVar } from '$lib/server/utils/env';
+import { sendEmail } from '$lib/server/email';
 import { CURRENT_SEASON } from '$lib/server/config/season';
-
-const resend = new Resend(getEnvVar('RESEND_API_KEY'));
 
 // Dynamic imports to avoid build-time module resolution issues
 async function renderPredictionEmail(props: {
@@ -249,16 +246,11 @@ export const POST: RequestHandler = async ({ request }) => {
 			});
 		}
 
-		// Send emails sequentially to respect Resend rate limit (2 requests/second)
 		const results = {
 			sent: 0,
 			failed: 0,
 			errors: [] as string[]
 		};
-
-		// Resend allows 2 requests per second, so we send one at a time with 500ms delay
-		// This ensures we stay under the rate limit while being efficient
-		const DELAY_BETWEEN_EMAILS_MS = 550; // 550ms to be safe (slightly under 2/sec)
 
 		for (let i = 0; i < usersToNotify.length; i++) {
 			const user = usersToNotify[i];
@@ -273,34 +265,22 @@ export const POST: RequestHandler = async ({ request }) => {
 					firstKickoff
 				});
 
-				// Send via Resend
-				const emailResult = await resend.emails.send({
-					from: 'Master League <reminders@mail.masterleague.app>',
+				await sendEmail({
+					from: { address: 'reminders@mail.masterleague.app', name: 'Master League' },
 					to: user.email,
 					subject: `⚽ Week ${currentWeek}: ${user.missingCount} predictions needed!`,
 					html,
 					text: plainText
 				});
 
-				if (emailResult.error) {
-					console.error(`❌ Failed to send to ${user.email}:`, emailResult.error);
-					results.failed++;
-					results.errors.push(`${user.email}: ${emailResult.error.message}`);
-				} else {
-					console.log(`✅ Sent reminder to ${user.email} (${i + 1}/${usersToNotify.length})`);
-					results.sent++;
-				}
+				console.log(`✅ Sent reminder to ${user.email} (${i + 1}/${usersToNotify.length})`);
+				results.sent++;
 			} catch (error) {
 				console.error(`❌ Error sending to ${user.email}:`, error);
 				results.failed++;
 				results.errors.push(
 					`${user.email}: ${error instanceof Error ? error.message : 'Unknown error'}`
 				);
-			}
-
-			// Delay between emails to respect rate limit (skip delay after last email)
-			if (i < usersToNotify.length - 1) {
-				await new Promise((resolve) => setTimeout(resolve, DELAY_BETWEEN_EMAILS_MS));
 			}
 		}
 

@@ -5,6 +5,7 @@ import { fixtures, predictions } from '$lib/server/db/schema';
 import { eq, and, sql, inArray } from 'drizzle-orm';
 import { getCurrentWeek } from '$lib/server/engine/data/fixtures';
 import { CURRENT_SEASON } from '$lib/server/config/season';
+import { sendEmail } from '$lib/server/email';
 
 const templateConfigs = {
 	'prediction-reminder': {
@@ -227,17 +228,15 @@ export const actions: Actions = {
 		};
 
 		try {
-			const { Resend } = await import('resend');
-			const { getEnvVar } = await import('$lib/server/utils/env');
-
-			const resend = new Resend(getEnvVar('RESEND_API_KEY'));
 			const html = await renderEmail(template, props);
+			const { toPlainText } = await import('better-svelte-email/render');
 
-			await resend.emails.send({
-				from: 'Master League <noreply@mail.masterleague.app>',
+			await sendEmail({
+				from: { address: 'noreply@mail.masterleague.app', name: 'Master League' },
 				to: email,
 				subject: `[TEST] ${config.subject}`,
-				html
+				html,
+				text: toPlainText(html)
 			});
 
 			return { success: true, message: `Test email sent to ${email}` };
