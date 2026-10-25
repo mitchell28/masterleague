@@ -80,9 +80,11 @@ export function usePredictionsState(initialData: PredictionsPageData, weekParam:
 			// Always update the current data in state
 			state.currentData = data;
 
-			// Update fixtures and predictions when week changes or on initial load
+			// Always take fresh fixtures so scores/statuses never go stale after a reload/invalidate
+			state.fixtures = [...(data.fixtures || [])];
+
+			// Only reset prediction inputs when the week changes, so unsaved edits survive a refresh
 			if (data.week !== state.currentDisplayedWeek) {
-				state.fixtures = [...(data.fixtures || [])];
 				state.currentDisplayedWeek = data.week;
 
 				// Initialize predictions

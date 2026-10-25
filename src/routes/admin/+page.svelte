@@ -18,6 +18,11 @@
 		Zap,
 		Lock
 	} from '@lucide/svelte';
+	import { useViewerTimeZone } from '$lib/hooks/useViewerTimeZone.svelte';
+	import { formatInTimeZone } from '$lib/utils/datetime';
+
+	// Kickoff times are shown in the viewer's own time zone
+	const viewerTimeZone = useViewerTimeZone();
 
 	// State management for various admin operations
 	let loadingStates = $state({
@@ -694,7 +699,7 @@
 									</span>
 								{/if}
 								<span class="text-xs text-white/30">
-									{new Date(fixture.matchDate).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+									{formatInTimeZone(fixture.matchDate, viewerTimeZone.current, { weekday: 'short', day: 'numeric', month: 'short' })}
 								</span>
 							</div>
 						</div>
@@ -705,7 +710,7 @@
 				<div class="mb-4 flex items-center gap-2 rounded border px-3 py-2 text-sm {multiplierCanReroll ? 'border-green-600/40 bg-green-900/20 text-green-300' : 'border-red-600/40 bg-red-900/20 text-red-300'}">
 					{#if multiplierCanReroll}
 						<Shuffle size={14} />
-						<span>Re-roll available — first kick-off {multiplierEarliestKickoff ? new Date(multiplierEarliestKickoff).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span>
+						<span>Re-roll available — first kick-off {multiplierEarliestKickoff ? formatInTimeZone(multiplierEarliestKickoff, viewerTimeZone.current, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span>
 					{:else}
 						<Lock size={14} />
 						<span>Locked — week has started or no upcoming fixtures</span>

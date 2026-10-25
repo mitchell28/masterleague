@@ -92,7 +92,7 @@ export async function checkForLiveGamesOnPageVisit(
  * Trigger live score update with urgent priority
  * Called when live games are detected on page visit
  */
-export async function triggerLiveScoreUpdate(fetch): Promise<boolean> {
+export async function triggerLiveScoreUpdate(fetch: typeof globalThis.fetch): Promise<boolean> {
 	try {
 		console.log('🚀 Triggering urgent live score update from page visit');
 

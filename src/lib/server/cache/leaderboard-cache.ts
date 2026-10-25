@@ -6,18 +6,16 @@
 import { cache, CacheKeys as SimpleCacheKeys, CacheHelpers } from './simple-cache.js';
 
 /**
- * Leaderboard entry type
+ * Leaderboard entry type - the shape that is cached and served to the UI
  */
 export interface LeaderboardEntry {
 	userId: string;
-	userName: string;
-	userEmail: string;
-	totalPoints: number;
+	username?: string;
+	displayName?: string;
+	score: number;
+	position: number;
 	correctScorelines: number;
-	correctOutcomes: number;
-	predictedFixtures: number;
-	completedFixtures: number;
-	lastUpdated: string;
+	points: number;
 }
 
 /**

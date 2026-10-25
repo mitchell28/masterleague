@@ -8,6 +8,8 @@ declare global {
 		interface Locals extends LoaderLocals {
 			session: Session | undefined;
 			user: User | undefined;
+			// Viewer's IANA time zone (from the tz cookie) for server-rendering dates
+			timeZone: string;
 		}
 		// interface Error {}
 		// interface PageData {}

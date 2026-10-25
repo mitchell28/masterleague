@@ -79,10 +79,12 @@ export const POST: RequestHandler = async ({ request }) => {
 						gte(fixtures.matchDate, liveWindow),
 						lte(fixtures.matchDate, now)
 					),
-					// Layer 4: Safety net - any match in last 2 hours with non-finished status
+					// Layer 4: Safety net - any match kicked off in last 4 hours with non-finished status
+					// (the API can leave a match as TIMED while it's played, so 2 hours wasn't enough
+					// to see the final whistle - finished-fixtures-checker covers anything older)
 					and(
 						inArray(fixtures.status, ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED']),
-						gt(fixtures.matchDate, new Date(now.getTime() - 2 * 60 * 60 * 1000)),
+						gt(fixtures.matchDate, longWindow),
 						lt(fixtures.matchDate, now)
 					)
 				)

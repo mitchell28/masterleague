@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Team } from '$lib/server/db/schema';
 	import type { Fixture as BaseFixture } from '$lib/server/db/schema';
+	import { useViewerTimeZone } from '$lib/hooks/useViewerTimeZone.svelte';
+	import { formatInTimeZone } from '$lib/utils/datetime';
 
 	// Extended Fixture type with canPredict property
 	type Fixture = BaseFixture & {
@@ -44,6 +46,9 @@
 			fixture.awayScore !== null
 	);
 
+	// Kickoff times are shown in the viewer's own time zone
+	const viewerTimeZone = useViewerTimeZone();
+
 	// Derive formatted date
 	let formattedMatchDate = $derived(formatDate(fixture.matchDate));
 
@@ -85,16 +90,16 @@
 	}
 
 	// Helper function for date formatting - includes time
-	function formatDate(dateString: string) {
-		const date = new Date(dateString);
+	function formatDate(dateString: string | Date) {
+		const timeZone = viewerTimeZone.current;
 		return (
-			date.toLocaleDateString('en-GB', {
+			formatInTimeZone(dateString, timeZone, {
 				weekday: 'short',
 				day: 'numeric',
 				month: 'short'
 			}) +
 			' ' +
-			date.toLocaleTimeString('en-GB', {
+			formatInTimeZone(dateString, timeZone, {
 				hour: 'numeric',
 				minute: '2-digit',
 				hour12: true

@@ -9,9 +9,12 @@ import { eq, and, desc, inArray, isNull, or } from 'drizzle-orm';
 import {
 	LeaderboardCache,
 	LeaderboardLock,
-	type LeaderboardData
+	type LeaderboardData,
+	type LeaderboardEntry
 } from '../../cache/leaderboard-cache.js';
 import { CURRENT_SEASON, PREVIOUS_SEASON } from '$lib/server/config/season';
+
+export type { LeaderboardEntry };
 
 /**
  * Simple function to check if recalculation is needed
@@ -35,19 +38,6 @@ async function shouldRecalculateLeaderboard(
 
 	console.log(`📊 Cache is fresh, no recalculation needed for ${organizationId}:${season}`);
 	return false;
-}
-
-/**
- * Simple leaderboard entry type
- */
-export interface LeaderboardEntry {
-	userId: string;
-	username?: string;
-	displayName?: string;
-	score: number;
-	position: number;
-	correctScorelines: number;
-	points: number;
 }
 
 /**

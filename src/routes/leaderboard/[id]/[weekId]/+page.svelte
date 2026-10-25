@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { RefreshCcw } from '@lucide/svelte';
+	import { useViewerTimeZone } from '$lib/hooks/useViewerTimeZone.svelte';
+	import { formatInTimeZone } from '$lib/utils/datetime';
 
 	// Define the data structure
 	let { data } = $props<{
@@ -135,25 +137,36 @@
 	}
 
 	// Format date and time for match display
+	// Kickoff times are shown in the viewer's own time zone
+	const viewerTimeZone = useViewerTimeZone();
+
 	function formatMatchDateTime(dateString: string) {
-		const date = new Date(dateString);
-		return date.toLocaleString('en-US', {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
+		return formatInTimeZone(
+			dateString,
+			viewerTimeZone.current,
+			{
+				weekday: 'short',
+				day: 'numeric',
+				month: 'short',
+				hour: '2-digit',
+				minute: '2-digit'
+			},
+			'en-US'
+		);
 	}
 
 	// Format date function - without time to match predictions page
 	function formatDate(dateString: string) {
-		const date = new Date(dateString);
-		return date.toLocaleDateString('en-US', {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short'
-		});
+		return formatInTimeZone(
+			dateString,
+			viewerTimeZone.current,
+			{
+				weekday: 'short',
+				day: 'numeric',
+				month: 'short'
+			},
+			'en-US'
+		);
 	}
 
 	// Compute if there are any predictions being processed

@@ -107,7 +107,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				month: 'long',
 				hour: '2-digit',
 				minute: '2-digit',
-				timeZone: 'Europe/London'
+				timeZone: 'Europe/London',
+				timeZoneName: 'short'
 			})
 		: 'Soon';
 
@@ -215,7 +216,8 @@ export const actions: Actions = {
 					month: 'long',
 					hour: '2-digit',
 					minute: '2-digit',
-					timeZone: 'Europe/London'
+					timeZone: 'Europe/London',
+					timeZoneName: 'short'
 				})
 			: 'Soon';
 

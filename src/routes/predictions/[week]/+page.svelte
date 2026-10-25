@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { Check, AlertTriangle, RefreshCw } from '@lucide/svelte';
@@ -56,16 +57,12 @@
 		manualRefresh
 	} = usePredictions(initialData, initialForm);
 
-	// Track the last displayed week to detect changes
-	let lastDisplayedWeek = $state(initialData.week);
-
-	// Effect to handle week changes - updates when data.week changes
+	// Sync state whenever the server sends new data (week change, polling invalidate, navigation)
+	// so fixture scores and statuses never stay frozen at their first-load values
 	$effect(() => {
-		const newWeek = data.week;
-		if (newWeek !== lastDisplayedWeek) {
-			lastDisplayedWeek = newWeek;
-			updatePredictionsData(data);
-		}
+		const latestData = data;
+		// untrack so the state writes inside don't re-trigger this effect
+		untrack(() => updatePredictionsData(latestData));
 	});
 
 	// Effect to show toast notifications for form results

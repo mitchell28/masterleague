@@ -102,6 +102,7 @@ export const load: LayoutServerLoad = async ({ url, locals }) => {
 		return {
 			...cached,
 			user: locals.user,
+			timeZone: locals.timeZone,
 			seasonState,
 			daysUntilStart,
 			nextSeasonStart,
@@ -195,6 +196,7 @@ export const load: LayoutServerLoad = async ({ url, locals }) => {
 	return {
 		...coreData,
 		user: locals.user,
+		timeZone: locals.timeZone,
 		seasonState,
 		daysUntilStart,
 		nextSeasonStart,

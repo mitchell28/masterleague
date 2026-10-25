@@ -17,7 +17,10 @@ import {
 import type { PageServerLoad, Actions } from './$types';
 import type { Fixture } from '$lib/server/db/schema';
 
-export const load: PageServerLoad = async ({ params, locals, parent, fetch }) => {
+export const load: PageServerLoad = async ({ params, locals, parent, fetch, depends }) => {
+	// Lets live polling re-run this load via invalidate(`fixtures:${week}`)
+	depends(`fixtures:${params.week}`);
+
 	// Check if user is authenticated
 	const userId = locals.user?.id;
 	if (!userId) {

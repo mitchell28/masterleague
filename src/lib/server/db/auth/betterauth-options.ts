@@ -60,7 +60,7 @@ const subscriptionPlans = [
  *
  * Docs: https://www.better-auth.com/docs/reference/options
  */
-export const betterAuthOptions: BetterAuthOptions = {
+export const betterAuthOptions = {
 	appName: 'Master League',
 	trustedOrigins: ['http://localhost:5173', 'http://localhost:4173', 'https://masterleague.app'],
 
@@ -259,7 +259,6 @@ export const betterAuthOptions: BetterAuthOptions = {
 				}
 			}
 		}),
-		// @ts-expect-error
 		sveltekitCookies(getRequestEvent)
 	]
-};
+} satisfies BetterAuthOptions;

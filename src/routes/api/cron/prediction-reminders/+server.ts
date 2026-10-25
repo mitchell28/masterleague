@@ -206,7 +206,9 @@ export const POST: RequestHandler = async ({ request }) => {
 			month: 'long',
 			hour: '2-digit',
 			minute: '2-digit',
-			timeZone: 'Europe/London'
+			timeZone: 'Europe/London',
+			// Label the zone (e.g. "GMT"/"BST") - readers in other zones (NZ) mustn't assume local time
+			timeZoneName: 'short'
 		});
 
 		// Get users with missing predictions

@@ -15,7 +15,6 @@ export const GET: RequestHandler = async () => {
 		const currentSeason = CURRENT_SEASON;
 
 		// Time windows for different scenarios
-		const thirtyMinsAgo = new Date(now.getTime() - 30 * 60 * 1000);
 		const fourHoursAgo = new Date(now.getTime() - 4 * 60 * 60 * 1000); // Extended from 2 hours
 		const thirtyMinsFromNow = new Date(now.getTime() + 30 * 60 * 1000);
 
@@ -38,8 +37,10 @@ export const GET: RequestHandler = async () => {
 			)
 			.limit(20);
 
-		// 2. MATCHES THAT SHOULD BE LIVE - Scheduled to have started but not marked live yet
-		// (Kickoff was between 30 mins ago and now, and NOT finished)
+		// 2. MATCHES THAT SHOULD BE LIVE - Kicked off but not marked live yet
+		// The API can keep a match as TIMED for the whole game while scores change,
+		// so treat it as live for the full match window (4 hours), not just the first 30 mins
+		// - otherwise live-scores-updater stops running mid-match and the score freezes.
 		const shouldBeLive = await db
 			.select({
 				id: fixtures.id,
@@ -53,7 +54,7 @@ export const GET: RequestHandler = async () => {
 				and(
 					eq(fixtures.season, currentSeason), // Only current season
 					inArray(fixtures.status, ['SCHEDULED', 'TIMED']),
-					gte(fixtures.matchDate, thirtyMinsAgo),
+					gte(fixtures.matchDate, fourHoursAgo),
 					lte(fixtures.matchDate, now)
 				)
 			)
