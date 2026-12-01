@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+/*
+ * One design system, modelled on Opal (the user's chosen reference): near-black ground with a
+ * tinted haze at the top, frosted hairline cards, SF Pro, colour only on key figures.
+ * Master League mint is the accent. shadcn-style tokens so React Native Reusables pick them up.
+ * Dark is the primary look; light keeps the same structure on iOS grouped greys.
+ */
+@layer theme {
+	:root {
+		@variant dark {
+			--color-background: #07090b;
+			--color-foreground: #f5f5f7;
+			--color-card: #ffffff0f;
+			--color-card-foreground: #f5f5f7;
+			--color-popover: #16191c;
+			--color-popover-foreground: #f5f5f7;
+			--color-primary: #f5f5f7;
+			--color-primary-foreground: #07090b;
+			--color-secondary: #ffffff1a;
+			--color-secondary-foreground: #f5f5f7;
+			--color-muted: #ffffff14;
+			--color-muted-foreground: #8e8e93;
+			--color-accent: #ffffff14;
+			--color-accent-foreground: #f5f5f7;
+			--color-destructive: #ff453a;
+			--color-border: #ffffff17;
+			--color-input: #ffffff1f;
+			--color-ring: #31ff9a;
+			--color-highlight: #31ff9a;
+			--color-inverse: #f5f5f7;
+			--color-inverse-foreground: #07090b;
+		}
+
+		@variant light {
+			--color-background: #f2f2f7;
+			--color-foreground: #0b0b0d;
+			--color-card: #ffffff;
+			--color-card-foreground: #0b0b0d;
+			--color-popover: #ffffff;
+			--color-popover-foreground: #0b0b0d;
+			--color-primary: #0b0b0d;
+			--color-primary-foreground: #ffffff;
+			--color-secondary: #0000000d;
+			--color-secondary-foreground: #0b0b0d;
+			--color-muted: #0000000a;
+			--color-muted-foreground: #6e6e73;
+			--color-accent: #0000000a;
+			--color-accent-foreground: #0b0b0d;
+			--color-destructive: #ff3b30;
+			--color-border: #0000000f;
+			--color-input: #00000014;
+			--color-ring: #00a256;
+			/* Mint is too light for text on white; use the deep mint there. */
+			--color-highlight: #00a256;
+			--color-inverse: #0b0b0d;
+			--color-inverse-foreground: #ffffff;
+		}
+	}
+}
+
+@theme {
+	/* Brand constants that never change with the theme. */
+	--color-navy: #101828;
+	--color-navy-surface: #1a2230;
+	--color-navy-raised: #262e3d;
+	--color-navy-line: #353d4d;
+	--color-mint: #31ff9a;
+	--color-mint-ink: #002815;
+	--color-sky: #659dfb;
+	--color-chalk: #eef2f9;
+	--color-chalk-muted: #9fa8b8;
+}
+
+/*
+ * Type: SF Pro (the iOS system font), like Opal. Each utility sets the family and weight together
+ * so screens keep using the same class names. On Android, "System" falls back to Roboto.
+ */
+@utility font-display {
+	font-family: System;
+	font-weight: 700;
+	letter-spacing: -0.4px;
+}
+@utility font-display-bold {
+	font-family: System;
+	font-weight: 800;
+	letter-spacing: -0.6px;
+}
+@utility font-display-regular {
+	font-family: System;
+	font-weight: 600;
+}
+@utility font-body {
+	font-family: System;
+	font-weight: 400;
+}
+@utility font-body-medium {
+	font-family: System;
+	font-weight: 500;
+}
+@utility font-body-semibold {
+	font-family: System;
+	font-weight: 600;
+}
+@utility font-body-bold {
+	font-family: System;
+	font-weight: 700;
+}
