@@ -2,7 +2,8 @@
  * Ambient background for the main tabs: the welcome backdrop's family, turned down for screens
  * people actually read. A tinted haze at the top with slow drifting mist, a faint angled light
  * from the upper left and fine grain, settling into the plain ground colour below. Replaces the
- * flat linear gradient (which banded). Light mode: a pale mint haze into iOS grouped grey.
+ * flat linear gradient (which banded). Light mode: a near-white ground with two soft glows
+ * (mint upper left, cool sky upper right), never a coloured wash.
  *
  * Cheap on purpose: one small Skia runtime shader, time only advances while the tab is focused
  * (native tabs keep every screen mounted), and it freezes under Reduce Motion.
@@ -45,29 +46,40 @@ half4 main(float2 fragCoord) {
 	float2 p = float2(uv.x * aspect, uv.y);
 	float t = iTime;
 
-	// Dark: deep green haze into ink. Light: pale mint into grouped grey.
-	float3 ground = mix(float3(0.027, 0.035, 0.043), float3(0.949, 0.949, 0.969), uLight);
-	float3 haze = mix(float3(0.07, 0.22, 0.17), float3(0.80, 0.95, 0.88), uLight);
-	float3 lift = mix(float3(0.45, 1.0, 0.78), float3(1.0, 1.0, 1.0), uLight);
-
 	float mist = fbm(p * float2(1.6, 1.3) + float2(t * 0.02, -t * 0.014));
-
-	// Haze lives in the top ~half and drifts gently with the mist.
-	float fall = 1.0 - smoothstep(0.0, 0.58 + 0.04 * mist, uv.y);
-	float3 col = mix(ground, haze, fall * (0.72 + 0.38 * mist));
-
-	// Faint angled light from the upper left, like the welcome screen.
-	float2 dir = normalize(float2(0.45, 1.0));
-	float2 rel = p - float2(0.05 * aspect + 0.03 * sin(t * 0.17), -0.15);
-	float along = dot(rel, dir);
-	float across = dot(rel, float2(dir.y, -dir.x));
-	float beam = exp(-pow(across / (0.22 + 0.45 * along), 2.0) * 2.0) * (1.0 - smoothstep(0.1, 0.75, along));
-	beam *= 0.6 + 0.6 * mist;
-	col = mix(col, lift, beam * mix(0.10, 0.22, uLight));
-
-	// Fine grain (subtle), refreshed at a gentle 12 fps.
 	float grain = hash(floor(fragCoord * 3.0) + floor(t * 12.0) * float2(17.0, 31.0)) - 0.5;
-	col += grain * mix(0.028, 0.018, uLight) * (0.4 + 0.6 * fall);
+	float3 col;
+
+	if (uLight > 0.5) {
+		// Light: near-white ground with two soft glows (mint upper left, a cooler sky upper right)
+		// rather than a wash, so cards and type sit on something clean.
+		float3 ground = float3(0.957, 0.961, 0.969);
+		float3 mint = float3(0.79, 0.95, 0.87);
+		float3 sky = float3(0.86, 0.91, 0.99);
+		float2 c1 = float2((0.12 + 0.05 * sin(t * 0.16)) * aspect, -0.02 + 0.03 * cos(t * 0.13));
+		float2 c2 = float2((0.98 + 0.04 * cos(t * 0.14)) * aspect, 0.10 + 0.03 * sin(t * 0.18));
+		// Radii are in aspect space, where the screen is only ~0.46 wide: keep the glows small.
+		float w1 = exp(-pow(distance(p, c1) / 0.34, 2.0)) * (0.8 + 0.35 * mist);
+		float w2 = exp(-pow(distance(p, c2) / 0.26, 2.0)) * (0.75 + 0.3 * mist);
+		col = mix(ground, mint, clamp(w1 * 0.7, 0.0, 1.0));
+		col = mix(col, sky, clamp(w2 * 0.45, 0.0, 1.0));
+		col += grain * 0.012 * (w1 + w2);
+	} else {
+		// Dark: deep green haze into ink, with a faint angled light from the upper left.
+		float3 ground = float3(0.027, 0.035, 0.043);
+		float3 haze = float3(0.07, 0.22, 0.17);
+		float fall = 1.0 - smoothstep(0.0, 0.58 + 0.04 * mist, uv.y);
+		col = mix(ground, haze, fall * (0.72 + 0.38 * mist));
+
+		float2 dir = normalize(float2(0.45, 1.0));
+		float2 rel = p - float2(0.05 * aspect + 0.03 * sin(t * 0.17), -0.15);
+		float along = dot(rel, dir);
+		float across = dot(rel, float2(dir.y, -dir.x));
+		float beam = exp(-pow(across / (0.22 + 0.45 * along), 2.0) * 2.0) * (1.0 - smoothstep(0.1, 0.75, along));
+		beam *= 0.6 + 0.6 * mist;
+		col = mix(col, float3(0.45, 1.0, 0.78), beam * 0.10);
+		col += grain * 0.028 * (0.4 + 0.6 * fall);
+	}
 
 	return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
 }

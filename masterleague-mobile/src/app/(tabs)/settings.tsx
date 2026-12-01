@@ -26,8 +26,8 @@ export default function SettingsScreen() {
 		<View className="flex-1">
 			<AppBackdrop />
 			<SafeAreaView className="flex-1" edges={['top']}>
-				<Animated.View entering={riseIn(0, 10)} className="gap-5 px-5 pt-4 pb-1">
-					<Text className="font-display-regular text-foreground text-[30px] leading-9 tracking-[-0.2px] uppercase">Settings</Text>
+				<Animated.View entering={riseIn(0, 10)} className="gap-5 px-4 pt-4 pb-1">
+					<Text className="font-display-regular text-foreground pl-1 text-[30px] leading-9 tracking-[-0.2px] uppercase">Settings</Text>
 					<GlassCard contentClassName="flex-row items-center gap-4">
 						<View
 							className="size-14 items-center justify-center rounded-full border"

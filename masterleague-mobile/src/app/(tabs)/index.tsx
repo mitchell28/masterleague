@@ -75,7 +75,7 @@ export default function Home() {
 							source={require('@/assets/brand/masterleague.svg')}
 							style={{ width: 84, height: 40 }}
 							contentFit="contain"
-							tintColor={light ? '#0B0B0D' : undefined}
+							tintColor={light ? brand.navy : undefined}
 							accessibilityLabel="Master League"
 						/>
 						<View className="flex-row items-center gap-2">

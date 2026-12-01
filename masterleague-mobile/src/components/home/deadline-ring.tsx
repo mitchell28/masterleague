@@ -54,25 +54,26 @@ export function DeadlineRing({ size = 250, progress, value, label, caption }: Pr
 	const headY = useDerivedValue(() => c + r * Math.sin(p.get() * Math.PI * 2));
 	const headOpacity = useDerivedValue(() => (p.get() > 0.004 ? 1 : 0));
 
-	const colors = light ? [brand.mintDeep, '#1FCB7C', brand.mintDeep] : ['#12A866', brand.mint, '#12A866'];
+	const colors = light ? ['#008F4C', '#22C47A', '#008F4C'] : ['#12A866', brand.mint, '#12A866'];
 
 	return (
 		<View style={{ width: size, height: size }} className="items-center justify-center">
 			<Canvas style={{ position: 'absolute', width: size, height: size }} pointerEvents="none">
 				{/* Rotate so 0 is twelve o'clock. */}
 				<Group transform={[{ rotate: -Math.PI / 2 }]} origin={vec(c, c)}>
-					<Path path={ticks} style="stroke" strokeWidth={1.5} strokeCap="round" color={light ? '#0000001F' : '#FFFFFF24'} />
-					<Path path={arc} style="stroke" strokeWidth={STROKE} color={light ? '#0000000D' : '#FFFFFF12'} />
-					{light ? null : (
-						<Path path={arc} style="stroke" strokeWidth={STROKE} strokeCap="round" start={0} end={end} opacity={0.55}>
-							<SweepGradient c={vec(c, c)} colors={colors} />
-							<BlurMask blur={10} style="normal" />
-						</Path>
-					)}
+					<Path path={ticks} style="stroke" strokeWidth={1.5} strokeCap="round" color={light ? '#0B1F1724' : '#FFFFFF24'} />
+					{/* Light: a pale mint-grey track (not flat grey) so the empty ring still feels on-brand. */}
+					<Path path={arc} style="stroke" strokeWidth={STROKE} color={light ? '#00A2560F' : '#FFFFFF12'} />
+					<Path path={arc} style="stroke" strokeWidth={STROKE} strokeCap="round" start={0} end={end} opacity={light ? 0.3 : 0.55}>
+						<SweepGradient c={vec(c, c)} colors={colors} />
+						<BlurMask blur={light ? 8 : 10} style="normal" />
+					</Path>
 					<Path path={arc} style="stroke" strokeWidth={STROKE} strokeCap="round" start={0} end={end}>
 						<SweepGradient c={vec(c, c)} colors={colors} />
 					</Path>
-					<Circle cx={headX} cy={headY} r={STROKE / 2 - 2} color="#FFFFFF" opacity={headOpacity} />
+					<Circle cx={headX} cy={headY} r={STROKE / 2 - 2} color="#FFFFFF" opacity={headOpacity}>
+						{light ? <BlurMask blur={0.6} style="solid" /> : null}
+					</Circle>
 				</Group>
 			</Canvas>
 			<Text className="font-body-semibold text-muted-foreground text-[11px] tracking-[0.8px] uppercase">{label}</Text>
