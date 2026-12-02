@@ -11,6 +11,7 @@ import { SettingsForm } from '@/components/settings/settings-form';
 import { AppBackdrop } from '@/components/shaders/app-backdrop';
 import { Text } from '@/components/ui/text';
 import { clubById } from '@/constants/clubs';
+import { authClient } from '@/lib/auth-client';
 import { riseIn } from '@/lib/motion';
 import { brand } from '@/lib/theme';
 import { useAppStore } from '@/stores/app';
@@ -21,6 +22,7 @@ export default function SettingsScreen() {
 	const answers = useAppStore((s) => s.answers);
 	const club = clubById(answers.clubId);
 	const rivals = answers.rivalIds.map((id) => clubById(id)?.name).filter(Boolean);
+	const name = authClient.useSession().data?.user.name;
 
 	return (
 		<View className="flex-1">
@@ -42,7 +44,7 @@ export default function SettingsScreen() {
 						<View className="flex-1 gap-0.5">
 							<Text className="font-body-semibold text-foreground text-[17px]">{club ? `${club.name} fan` : 'No club picked'}</Text>
 							<Text className="text-muted-foreground text-[14px]" numberOfLines={1}>
-								{rivals.length ? `Rivals: ${rivals.join(', ')}` : 'Master League · Gameweek 12'}
+								{rivals.length ? `Rivals: ${rivals.join(', ')}` : (name ?? 'Master League')}
 							</Text>
 						</View>
 					</GlassCard>

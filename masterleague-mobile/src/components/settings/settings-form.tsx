@@ -4,7 +4,9 @@ import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { authClient } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
+import { signOut } from '@/lib/sign-out';
 import { cn } from '@/lib/utils';
 import { useAppStore, type ThemePreference } from '@/stores/app';
 
@@ -18,6 +20,7 @@ export function SettingsForm() {
 	const theme = useAppStore((s) => s.theme);
 	const setTheme = useAppStore((s) => s.setTheme);
 	const resetOnboarding = useAppStore((s) => s.resetOnboarding);
+	const email = authClient.useSession().data?.user.email;
 
 	return (
 		<View className="flex-1">
@@ -45,6 +48,21 @@ export function SettingsForm() {
 							);
 						})}
 					</View>
+				</View>
+
+				<View className="gap-3">
+					<Text className="text-muted-foreground font-body-semibold text-xs tracking-[1.5px] uppercase">Account</Text>
+					{email ? <Text className="text-foreground text-[15px]">{email}</Text> : null}
+					<Button
+						variant="outline"
+						size="pill"
+						onPress={() => {
+							haptics.press();
+							void signOut();
+						}}
+					>
+						<Text>Sign out</Text>
+					</Button>
 				</View>
 
 				<View className="gap-3">

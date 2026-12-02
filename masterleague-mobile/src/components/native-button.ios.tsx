@@ -13,6 +13,7 @@ import {
 	foregroundStyle,
 	frame,
 	labelStyle,
+	opacity,
 	tint,
 } from '@expo/ui/swift-ui/modifiers';
 import { useUniwind } from 'uniwind';
@@ -62,7 +63,8 @@ export function NativeButton({
 					disabledModifier(disabled),
 				]}
 			>
-				<HStack spacing={8} modifiers={[frame({ maxWidth: Infinity })]}>
+				{/* The label sets its own colour, which overrides SwiftUI's disabled dimming, so dim it here. */}
+				<HStack spacing={8} modifiers={[frame({ maxWidth: Infinity }), opacity(disabled ? 0.4 : 1)]}>
 					{systemImage ? <Image systemName={systemImage} size={systemImageSize} color={ink} /> : null}
 					{icon ? <RNHostView matchContents>{icon}</RNHostView> : null}
 					<Text modifiers={[font({ size: 17, weight: 'semibold' }), foregroundStyle(ink)]}>{label}</Text>

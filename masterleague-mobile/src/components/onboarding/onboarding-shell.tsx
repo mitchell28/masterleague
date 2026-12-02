@@ -58,12 +58,17 @@ export function OnboardingShell({
 			{background}
 			<SafeAreaView className="flex-1" edges={['top', 'bottom']}>
 				<View className="h-14 flex-row items-center gap-4 px-5">
-					<NativeIconButton
-						systemImage="chevron.left"
-						accessibilityLabel="Back"
-						onPress={() => router.back()}
-						fallbackIcon={<ArrowLeft size={22} color={iconColor} />}
-					/>
+					{/* The first step after signing up has nothing behind it (the account screens are gone). */}
+					{router.canGoBack() ? (
+						<NativeIconButton
+							systemImage="chevron.left"
+							accessibilityLabel="Back"
+							onPress={() => router.back()}
+							fallbackIcon={<ArrowLeft size={22} color={iconColor} />}
+						/>
+					) : (
+						<View className="size-11" />
+					)}
 					{/* The progress bar lives in the onboarding layout so it flows between steps. */}
 					<View className="flex-1" />
 					{onSkip ? (

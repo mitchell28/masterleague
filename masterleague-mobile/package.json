@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@better-auth/expo": "1.6.11",
     "@expo/ui": "~58.0.30",
     "@hookform/resolvers": "^7.0.10",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -17,6 +18,7 @@
     "@shopify/flash-list": "~2.3.3",
     "@shopify/react-native-skia": "2.14.0",
     "@tanstack/react-query": "^5.108.4",
+    "better-auth": "1.6.11",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
@@ -33,6 +35,7 @@
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
+    "expo-network": "~58.0.6",
     "expo-notifications": "~58.1.10",
     "expo-router": "~58.0.33",
     "expo-secure-store": "~58.0.3",

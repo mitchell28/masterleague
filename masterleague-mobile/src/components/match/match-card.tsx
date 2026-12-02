@@ -25,16 +25,17 @@ import { useUniwind } from 'uniwind';
 import { LiveDot } from '@/components/home/section-header';
 import { ClipShape, SHAPES } from '@/components/match/clip-shape';
 import { Text } from '@/components/ui/text';
-import type { SampleFixture } from '@/constants/sample-gameweek';
+import type { MatchFixture, Prediction } from '@/lib/fixtures';
 import { haptics } from '@/lib/haptics';
 import { riseIn } from '@/lib/motion';
 import { brand } from '@/lib/theme';
 
-export type Prediction = { home: number; away: number };
+export type { Prediction };
 
 type Props = {
-	fixture: SampleFixture;
+	fixture: MatchFixture;
 	prediction: Prediction | null;
+	/** Pass only while the server says the match is open; without it the card is read-only. */
 	onPredictionChange?: (next: Prediction) => void;
 };
 
@@ -85,8 +86,11 @@ export function MatchCard({ fixture, prediction, onPredictionChange }: Props) {
 	const light = theme === 'light';
 	const live = fixture.status === 'IN_PLAY';
 	const finished = fixture.status === 'FINISHED';
+	const off = fixture.status === 'POSTPONED';
 	const showScore = live || finished;
 	const canPredict = fixture.status === 'TIMED' && onPredictionChange !== undefined;
+	// Inside the cutoff but not kicked off yet.
+	const locked = fixture.status === 'TIMED' && !fixture.canPredict;
 	const picked = prediction !== null;
 	const value = prediction ?? { home: 0, away: 0 };
 	const multiplier = MULTIPLIER[fixture.pointsMultiplier];
@@ -99,9 +103,11 @@ export function MatchCard({ fixture, prediction, onPredictionChange }: Props) {
 		? { fill: '#DC2626', ink: '#FFFFFF', label: `Live${fixture.minute ? ` ${fixture.minute}'` : ''}` }
 		: finished
 			? { fill: c.neutralTab, ink: c.neutralInk, label: 'Full time' }
-			: picked
-				? { fill: c.pickedTab, ink: c.pickedInk, label: 'Predicted' }
-				: { fill: c.neutralTab, ink: c.neutralInk, label: 'Upcoming' };
+			: off
+				? { fill: c.neutralTab, ink: c.neutralInk, label: 'Postponed' }
+				: picked
+					? { fill: c.pickedTab, ink: c.pickedInk, label: 'Predicted' }
+					: { fill: c.neutralTab, ink: c.neutralInk, label: locked ? 'Locked' : 'Upcoming' };
 
 	const set = (side: 'home' | 'away', delta: 1 | -1) => {
 		const next = Math.max(0, Math.min(MAX_GOALS, value[side] + delta));
@@ -142,7 +148,7 @@ export function MatchCard({ fixture, prediction, onPredictionChange }: Props) {
 			>
 				<View style={[styles.notchTab, { top: 0 }]} className="flex-row gap-1.5">
 					{live ? <LiveDot onRed /> : null}
-					{!live && picked && !finished ? <Check size={12} color={tab.ink} strokeWidth={3.5} /> : null}
+					{!live && picked && !finished && !off ? <Check size={12} color={tab.ink} strokeWidth={3.5} /> : null}
 					<Animated.View key={tab.label} entering={riseIn(0, 4)}>
 						<Text className="font-display-regular text-xs" style={{ color: tab.ink }}>
 							{tab.label}

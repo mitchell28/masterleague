@@ -6,7 +6,7 @@
  * silhouettes drifting along the light, kept clear of the text (user feedback).
  */
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -18,9 +18,14 @@ import { SafeAreaView } from '@/components/safe-area-view';
 import { Backdrop } from '@/components/shaders/backdrop';
 import { Text } from '@/components/ui/text';
 import { LOGO_SIZE, WELCOME_COPY } from '@/constants/onboarding';
+import { authClient } from '@/lib/auth-client';
 import { heroIn, riseIn } from '@/lib/motion';
 
 export default function Welcome() {
+	const session = authClient.useSession();
+	// Signed in but setup unfinished (the app closed mid-way): carry on from the club step.
+	if (session.data) return <Redirect href={{ pathname: '/[step]', params: { step: 'club' } }} />;
+
 	return (
 		<View className="flex-1 bg-black">
 			<StatusBar style="light" />

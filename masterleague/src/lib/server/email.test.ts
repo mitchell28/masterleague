@@ -47,6 +47,25 @@ describe('sendEmail', () => {
 		);
 	});
 
+	it('prints instead of sending when EMAIL_TRANSPORT=console', async () => {
+		vi.stubEnv('EMAIL_TRANSPORT', 'console');
+		vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'account-id');
+		vi.stubEnv('CLOUDFLARE_EMAIL_API_TOKEN', 'api-token');
+		const fetchMock = vi.spyOn(globalThis, 'fetch');
+		const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+		const result = await sendEmail({
+			to: [{ address: 'player@example.com', name: 'Player' }],
+			from: 'noreply@mail.masterleague.app',
+			subject: 'Verify your Master League email',
+			text: 'Your Master League verification code is: 123456.'
+		});
+
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(result.delivered).toEqual(['player@example.com']);
+		expect(log.mock.calls[0]?.[0]).toContain('123456');
+	});
+
 	it('throws a normalized error when Cloudflare rejects the request', async () => {
 		vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'account-id');
 		vi.stubEnv('CLOUDFLARE_EMAIL_API_TOKEN', 'api-token');

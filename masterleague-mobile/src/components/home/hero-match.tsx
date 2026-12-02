@@ -9,12 +9,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useUniwind } from 'uniwind';
 
 import { Text } from '@/components/ui/text';
-import type { SampleFixture } from '@/constants/sample-gameweek';
+import type { MatchFixture } from '@/lib/fixtures';
 import { haptics } from '@/lib/haptics';
 import { brand } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
-export function HeroMatch({ fixture, onPredict }: { fixture: SampleFixture; onPredict: () => void }) {
+export function HeroMatch({ fixture, onPredict }: { fixture: MatchFixture; onPredict: () => void }) {
 	const { theme } = useUniwind();
 	const light = theme === 'light';
 	const ink = light ? 'text-chalk' : 'text-navy';

@@ -6,7 +6,9 @@ import { listRowBackground, pickerStyle, scrollContentBackground, tag, tint } fr
 import { router } from 'expo-router';
 import { useUniwind } from 'uniwind';
 
+import { authClient } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
+import { signOut } from '@/lib/sign-out';
 import { brand } from '@/lib/theme';
 import { useAppStore, type ThemePreference } from '@/stores/app';
 
@@ -15,6 +17,7 @@ export function SettingsForm() {
 	const theme = useAppStore((s) => s.theme);
 	const setTheme = useAppStore((s) => s.setTheme);
 	const resetOnboarding = useAppStore((s) => s.resetOnboarding);
+	const email = authClient.useSession().data?.user.email;
 	const light = active === 'light';
 	// Our card colour for rows, so the form sits on the app's background instead of system black.
 	// Matches the frosted GlassCard fill (not navy, which clashed with the ink backdrop).
@@ -37,6 +40,21 @@ export function SettingsForm() {
 						<Text modifiers={[tag('light')]}>Light</Text>
 						<Text modifiers={[tag('dark')]}>Dark</Text>
 					</Picker>
+				</Section>
+				<Section title="Account">
+					<LabeledContent label="Email" modifiers={[row]}>
+						<Text>{email ?? ''}</Text>
+					</LabeledContent>
+					<Button
+						modifiers={[row]}
+						role="destructive"
+						label="Sign out"
+						systemImage="rectangle.portrait.and.arrow.right"
+						onPress={() => {
+							haptics.press();
+							void signOut();
+						}}
+					/>
 				</Section>
 				<Section title="Testing" footer={<Text>Runs the welcome and setup flow again.</Text>}>
 					<Button

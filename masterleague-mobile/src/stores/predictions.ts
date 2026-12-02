@@ -1,14 +1,25 @@
 import { create } from 'zustand';
 
-import type { Prediction } from '@/components/match/match-card';
+import type { Prediction } from '@/lib/fixtures';
 
-/** In-memory predictions for the sample gameweek. Saved to the API in the next step. */
+/**
+ * Picks the player has changed but not saved yet. What's saved lives on the server (useGameweek);
+ * a screen shows `drafts[id] ?? saved[id]`. Kept in memory only: Save sends them, then clears them.
+ */
 type PredictionsState = {
-	byFixture: Record<string, Prediction>;
+	drafts: Record<string, Prediction>;
 	set: (fixtureId: string, prediction: Prediction) => void;
+	clear: (fixtureIds?: string[]) => void;
 };
 
 export const usePredictions = create<PredictionsState>()((set) => ({
-	byFixture: {},
-	set: (fixtureId, prediction) => set((s) => ({ byFixture: { ...s.byFixture, [fixtureId]: prediction } })),
+	drafts: {},
+	set: (fixtureId, prediction) => set((s) => ({ drafts: { ...s.drafts, [fixtureId]: prediction } })),
+	clear: (fixtureIds) =>
+		set((s) => {
+			if (!fixtureIds) return { drafts: {} };
+			const drafts = { ...s.drafts };
+			for (const id of fixtureIds) delete drafts[id];
+			return { drafts };
+		}),
 }));

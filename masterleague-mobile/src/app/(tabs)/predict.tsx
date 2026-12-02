@@ -1,31 +1,34 @@
 /**
  * All fixtures for the gameweek, grouped Live → by day, on the ambient backdrop. The header carries
  * the onboarding's glowing progress capsule so "how far am I" reads at a glance and glides as you
- * pick. Cards arrive in a short stagger. SAMPLE DATA until the API step.
+ * pick. Cards arrive in a short stagger. Fixtures come from /api/app/gameweek; Save sends only the
+ * picks that changed, and the server's own message comes back if a match has locked meanwhile.
  */
 import { format, isSameDay } from 'date-fns';
 import { useMemo } from 'react';
-import { ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { toast } from 'sonner-native';
 import { useUniwind } from 'uniwind';
 
 import { SectionHeader } from '@/components/home/section-header';
-import { MatchCard } from '@/components/match/match-card';
+import { LoadError } from '@/components/load-error';
+import { MatchCard, MATCH_CARD_HEIGHT } from '@/components/match/match-card';
 import { NativeButton } from '@/components/native-button';
 import { StepProgress } from '@/components/onboarding/step-progress';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { AppBackdrop } from '@/components/shaders/app-backdrop';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
-import { buildSampleGameweek, SAMPLE_GAMEWEEK, type SampleFixture } from '@/constants/sample-gameweek';
+import type { MatchFixture } from '@/lib/fixtures';
 import { haptics } from '@/lib/haptics';
 import { riseIn } from '@/lib/motion';
-import { useAppStore } from '@/stores/app';
-import { usePredictions } from '@/stores/predictions';
+import { brand } from '@/lib/theme';
+import { useGameweekView } from '@/lib/use-gameweek-view';
 
-type Group = { key: string; title: string; live: boolean; fixtures: SampleFixture[] };
+type Group = { key: string; title: string; live: boolean; fixtures: MatchFixture[] };
 
-function groupFixtures(fixtures: SampleFixture[]): Group[] {
+function groupFixtures(fixtures: MatchFixture[]): Group[] {
 	const groups: Group[] = [];
 	const live = fixtures.filter((f) => f.status === 'IN_PLAY');
 	if (live.length) groups.push({ key: 'live', title: 'Live now', live: true, fixtures: live });
@@ -38,81 +41,129 @@ function groupFixtures(fixtures: SampleFixture[]): Group[] {
 	return groups;
 }
 
+/** "Sat 6 – Mon 8 Dec" for the header, from the first and last kick-off. */
+function dateRange(fixtures: MatchFixture[]) {
+	if (!fixtures.length) return 'Premier League';
+	const times = fixtures.map((f) => f.kickoff.getTime());
+	const first = new Date(Math.min(...times));
+	const last = new Date(Math.max(...times));
+	if (isSameDay(first, last)) return format(first, 'EEEE d MMM');
+	return `${format(first, 'EEE d')} – ${format(last, 'EEE d MMM')}`;
+}
+
 export default function Predict() {
 	const { theme } = useUniwind();
+	const light = theme === 'light';
 	const reduceMotion = useReducedMotion();
-	const answers = useAppStore((s) => s.answers);
-	const predictions = usePredictions((s) => s.byFixture);
-	const setPrediction = usePredictions((s) => s.set);
-	const fixtures = useMemo(
-		() => buildSampleGameweek(answers.clubId, answers.rivalIds[0] ?? null),
-		[answers.clubId, answers.rivalIds]
-	);
+	const gw = useGameweekView();
+	const { fixtures, open, predicted, unsaved, pick } = gw;
 	const groups = useMemo(() => groupFixtures(fixtures), [fixtures]);
 	// Position of each card in reading order, for a short stagger (capped so long lists don't lag).
 	const position = useMemo(() => new Map(groups.flatMap((g) => g.fixtures).map((f, i) => [f.id, Math.min(i, 6)])), [groups]);
-	const open = fixtures.filter((f) => f.status === 'TIMED');
-	const done = open.filter((f) => predictions[f.id]).length;
-	const remaining = open.length - done;
+	const remaining = open.length - predicted;
+
+	const save = async () => {
+		try {
+			const saved = await gw.save();
+			haptics.success();
+			toast.success(saved === 1 ? 'Prediction saved' : `${saved} predictions saved`);
+		} catch (error) {
+			haptics.warning();
+			toast.error('Not saved', { description: error instanceof Error ? error.message : 'Please try again.' });
+		}
+	};
 
 	return (
 		<View className="flex-1">
 			<AppBackdrop />
 			<SafeAreaView className="flex-1" edges={['top']}>
-				<ScrollView contentContainerClassName="gap-7 px-5 pt-4 pb-36" showsVerticalScrollIndicator={false}>
+				<ScrollView
+					contentContainerClassName="gap-7 px-5 pt-4 pb-36"
+					showsVerticalScrollIndicator={false}
+					refreshControl={
+						<RefreshControl
+							refreshing={gw.query.isRefetching && !gw.query.isLoading}
+							onRefresh={() => void gw.query.refetch()}
+							tintColor={light ? brand.navy : brand.mint}
+						/>
+					}
+				>
 					<Animated.View entering={riseIn(0, 10)} className="gap-3">
 						<View className="flex-row items-end justify-between">
 							<View className="gap-1">
-								<Text className="font-body-semibold text-muted-foreground text-[13px] tracking-[0.6px] uppercase">This weekend</Text>
+								<Text className="font-body-semibold text-muted-foreground text-[13px] tracking-[0.6px] uppercase">{dateRange(fixtures)}</Text>
 								<Text className="font-display-regular text-foreground text-[30px] leading-9 tracking-[-0.2px] uppercase">
-									Gameweek {SAMPLE_GAMEWEEK}
+									{gw.week ? `Gameweek ${gw.week}` : 'Gameweek'}
 								</Text>
 							</View>
-							<Text className="font-body-semibold text-foreground pb-1 text-[15px]" style={{ fontVariant: ['tabular-nums'] }}>
-								{done}
-								<Text className="text-muted-foreground text-[15px]"> / {open.length}</Text>
-							</Text>
+							{open.length ? (
+								<Text className="font-body-semibold text-foreground pb-1 text-[15px]" style={{ fontVariant: ['tabular-nums'] }}>
+									{predicted}
+									<Text className="text-muted-foreground text-[15px]"> / {open.length}</Text>
+								</Text>
+							) : null}
 						</View>
-						<StepProgress index={done - 1} total={open.length} reduceMotion={reduceMotion} />
-						<Text className="text-muted-foreground text-[14px]">
-							{remaining === 0 ? 'Every match predicted. Nice.' : `${remaining} ${remaining === 1 ? 'match' : 'matches'} left to predict`}
-						</Text>
+						{open.length ? (
+							<>
+								<StepProgress index={predicted - 1} total={open.length} reduceMotion={reduceMotion} />
+								<Text className="text-muted-foreground text-[14px]">
+									{remaining === 0 ? 'Every open match predicted. Nice.' : `${remaining} ${remaining === 1 ? 'match' : 'matches'} left to predict`}
+								</Text>
+							</>
+						) : null}
 					</Animated.View>
 
-					{groups.map((group) => (
-						<View key={group.key} className="gap-3">
-							<Animated.View entering={reduceMotion ? undefined : riseIn((position.get(group.fixtures[0]!.id) ?? 0) * 60 + 60, 8)}>
-								<SectionHeader title={group.title} live={group.live} />
-							</Animated.View>
-							<View className="gap-5">
-								{group.fixtures.map((f) => {
-									const delay = (position.get(f.id) ?? 0) * 60 + 100;
-									return (
-										<Animated.View key={f.id} entering={reduceMotion ? undefined : riseIn(delay, 14)}>
-											<MatchCard
-												fixture={f}
-												prediction={predictions[f.id] ?? (f.status === 'IN_PLAY' ? { home: 1, away: 0 } : null)}
-												onPredictionChange={f.status === 'TIMED' ? (p) => setPrediction(f.id, p) : undefined}
-											/>
-										</Animated.View>
-									);
-								})}
-							</View>
+					{gw.query.isError ? (
+						<LoadError message={gw.query.error.message} onRetry={() => void gw.query.refetch()} />
+					) : gw.query.isLoading ? (
+						<View className="gap-5" accessibilityLabel="Loading fixtures">
+							{[0, 1, 2].map((i) => (
+								<Skeleton key={i} className="rounded-3xl" style={{ height: MATCH_CARD_HEIGHT }} />
+							))}
 						</View>
-					))}
+					) : fixtures.length === 0 ? (
+						<Text className="text-muted-foreground py-10 text-center text-[15px]">No fixtures for this gameweek yet.</Text>
+					) : (
+						groups.map((group) => (
+							<View key={group.key} className="gap-3">
+								<Animated.View entering={reduceMotion ? undefined : riseIn((position.get(group.fixtures[0]!.id) ?? 0) * 60 + 60, 8)}>
+									<SectionHeader title={group.title} live={group.live} />
+								</Animated.View>
+								<View className="gap-5">
+									{group.fixtures.map((f) => {
+										const delay = (position.get(f.id) ?? 0) * 60 + 100;
+										return (
+											<Animated.View key={f.id} entering={reduceMotion ? undefined : riseIn(delay, 14)}>
+												<MatchCard fixture={f} prediction={pick(f.id)} onPredictionChange={gw.edit(f)} />
+											</Animated.View>
+										);
+									})}
+								</View>
+							</View>
+						))
+					)}
 
-					<View className="gap-2 pt-2">
-						<NativeButton
-							label={done ? `Save ${done} ${done === 1 ? 'prediction' : 'predictions'}` : 'Save predictions'}
-							scheme={theme === 'light' ? 'light' : 'dark'}
-							disabled={done === 0}
-							onPress={() => {
-								haptics.success();
-								toast.success('Saved on this phone', { description: 'Syncing with your account comes next.' });
-							}}
-						/>
-						<Text className="text-muted-foreground text-center text-[13px]">Each match locks 90 minutes before kick-off.</Text>
-					</View>
+					{open.length ? (
+						<View className="gap-2 pt-2">
+							<NativeButton
+								label={
+									gw.saving
+										? 'Saving…'
+										: unsaved.length
+											? `Save ${unsaved.length} ${unsaved.length === 1 ? 'prediction' : 'predictions'}`
+											: predicted
+												? 'All saved'
+												: 'Save predictions'
+								}
+								scheme={light ? 'light' : 'dark'}
+								disabled={unsaved.length === 0 || gw.saving}
+								onPress={() => void save()}
+							/>
+							{gw.lockMinutes ? (
+								<Text className="text-muted-foreground text-center text-[13px]">Each match locks {gw.lockMinutes} minutes before kick-off.</Text>
+							) : null}
+						</View>
+					) : null}
 				</ScrollView>
 			</SafeAreaView>
 		</View>

@@ -2,13 +2,15 @@
  * Account screen: sign up (from "Get started") or sign in (from "I already have an account"), with a
  * link to switch, like the website. Same moving backdrop and top logo as the welcome screen.
  *  - Email + password form (React Hook Form + Zod, same rules as masterleague.app), then
- *    "or", then Apple and Google as native SwiftUI capsules.
- * Accounts aren't wired yet: a valid form continues the flow. Better Auth replaces `submit` next.
+ *    "or", then Apple and Google as native SwiftUI capsules (not offered by the server yet).
+ * Real accounts on masterleague.app's Better Auth, in the website's order: create the account, email
+ * a 6-digit code (the verify screen), then sign in. An unverified sign-in goes to the code too.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as WebBrowser from 'expo-web-browser';
 import { ChevronLeft } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
@@ -23,8 +25,10 @@ import { SafeAreaView } from '@/components/safe-area-view';
 import { Backdrop } from '@/components/shaders/backdrop';
 import { Text } from '@/components/ui/text';
 import { LOGO_SIZE } from '@/constants/onboarding';
+import { API_URL, authClient, authErrorMessage } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
 import { quickFadeIn, riseIn } from '@/lib/motion';
+import { pendingAccount } from '@/lib/pending-account';
 import { signInSchema, signUpSchema, type SignUpValues } from '@/schemas/auth';
 import { useAppStore } from '@/stores/app';
 
@@ -65,15 +69,50 @@ export default function AccountScreen() {
 		reValidateMode: 'onChange',
 	});
 
-	const continueFlow = () => {
-		if (signUp) router.push({ pathname: '/[step]', params: { step: 'club' } });
-		else completeOnboarding(); // Returning players skip setup and land on Home.
+	// A server-side failure (wrong password, account exists, sign-ups closed), shown above the button.
+	const [formError, setFormError] = useState<string | null>(null);
+
+	/** Emails the 6-digit code and opens the code screen, holding the password to sign in after. */
+	const toVerify = async (address: string, secret: string, returning: boolean) => {
+		const { error } = await authClient.emailOtp.sendVerificationOtp({ email: address, type: 'email-verification' });
+		if (error) {
+			haptics.warning();
+			setFormError(authErrorMessage(error));
+			return;
+		}
+		pendingAccount.set({ email: address, password: secret, returning });
+		haptics.success();
+		router.push({ pathname: '/verify', params: { email: address } });
 	};
 
 	const submit = handleSubmit(
-		() => {
+		async (values) => {
+			setFormError(null);
+			const address = values.email.trim();
+			if (signUp) {
+				const { error } = await authClient.signUp.email({
+					name: `${values.firstName.trim()} ${values.lastName.trim()}`,
+					email: address,
+					password: values.password,
+				});
+				if (error) {
+					haptics.warning();
+					setFormError(authErrorMessage(error));
+					return;
+				}
+				await toVerify(address, values.password, false);
+				return;
+			}
+
+			const { error } = await authClient.signIn.email({ email: address, password: values.password, rememberMe: true });
+			if (error?.code === 'EMAIL_NOT_VERIFIED') return toVerify(address, values.password, true);
+			if (error) {
+				haptics.warning();
+				setFormError(authErrorMessage(error));
+				return;
+			}
 			haptics.success();
-			continueFlow();
+			completeOnboarding(); // Returning players skip setup; the root guard takes them to Home.
 		},
 		() => haptics.warning()
 	);
@@ -81,7 +120,13 @@ export default function AccountScreen() {
 	const switchMode = () => {
 		haptics.tap();
 		clearErrors();
+		setFormError(null);
 		setMode(signUp ? 'signin' : 'signup');
+	};
+
+	const socialSoon = (provider: string) => {
+		haptics.tap();
+		toast(`${provider} sign-in is coming`, { description: 'Use your email and a password for now.' });
 	};
 
 	return (
@@ -206,7 +251,8 @@ export default function AccountScreen() {
 								<Pressable
 									accessibilityRole="link"
 									hitSlop={8}
-									onPress={() => toast('Password reset', { description: 'Arrives with accounts in the next step.' })}
+									// The website's reset flow: it emails a link that opens the reset page.
+								onPress={() => void WebBrowser.openBrowserAsync(`${API_URL}/auth/request-password-reset`)}
 									className="self-start active:opacity-60"
 								>
 									<Text className="text-[14px] text-white/70">
@@ -217,7 +263,17 @@ export default function AccountScreen() {
 						</Animated.View>
 
 						<Animated.View entering={riseIn(140, 8)} className="gap-5">
-							<NativeButton scheme="dark" label={signUp ? 'Create account' : 'Sign in'} disabled={formState.isSubmitting} onPress={() => void submit()} />
+							{formError ? (
+								<Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="-mb-1 text-center text-[14px] leading-5" style={{ color: '#FF8A8A' }}>
+									{formError}
+								</Text>
+							) : null}
+							<NativeButton
+								scheme="dark"
+								label={formState.isSubmitting ? (signUp ? 'Creating account…' : 'Signing in…') : signUp ? 'Create account' : 'Sign in'}
+								disabled={formState.isSubmitting}
+								onPress={() => void submit()}
+							/>
 
 							<View className="flex-row items-center gap-3" accessibilityElementsHidden>
 								<View className="h-px flex-1 bg-white/15" />
@@ -226,8 +282,8 @@ export default function AccountScreen() {
 							</View>
 
 							<View className="gap-2.5">
-								<AppleButton onPress={continueFlow} />
-								<GoogleButton onPress={continueFlow} />
+								<AppleButton onPress={() => socialSoon('Apple')} />
+								<GoogleButton onPress={() => socialSoon('Google')} />
 							</View>
 
 							<Text className="px-4 text-center text-[12px] leading-[17px] text-white/50">

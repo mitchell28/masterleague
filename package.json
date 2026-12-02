@@ -4,6 +4,8 @@
 	"packageManager": "pnpm@10.29.3",
 	"scripts": {
 		"dev": "pnpm --filter masterleague dev",
+		"dev:local": "pnpm --filter masterleague dev:local",
+		"db:local": "scripts/local-db.sh",
 		"build": "pnpm --filter masterleague build",
 		"check": "pnpm --filter masterleague check",
 		"mobile": "pnpm --filter masterleague-mobile start"

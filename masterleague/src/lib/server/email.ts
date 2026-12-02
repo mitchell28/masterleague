@@ -50,7 +50,20 @@ export class CloudflareEmailError extends Error {
 	}
 }
 
+const addresses = (value: EmailAddress | EmailAddress[]) =>
+	(Array.isArray(value) ? value : [value]).map((a) => (typeof a === 'string' ? a : a.address));
+
 export async function sendEmail(message: SendEmailMessage) {
+	// Local development against a local database: print the email instead of sending it, so test
+	// sign-ups never reach a real inbox. Opt-in only; nothing sets it in production.
+	if (getEnvVar('EMAIL_TRANSPORT') === 'console') {
+		const to = addresses(message.to);
+		console.log(
+			`📧 [Email:console] To: ${to.join(', ')} | Subject: ${message.subject}\n${message.text ?? message.html ?? ''}`
+		);
+		return { delivered: to, message_id: 'console', permanent_bounces: [], queued: [] };
+	}
+
 	const accountId = getEnvVar('CLOUDFLARE_ACCOUNT_ID');
 	const apiToken = getEnvVar('CLOUDFLARE_EMAIL_API_TOKEN');
 
