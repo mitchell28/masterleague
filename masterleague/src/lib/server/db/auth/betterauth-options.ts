@@ -3,6 +3,7 @@ import { admin, emailOTP, organization } from 'better-auth/plugins';
 import { getRequestEvent } from '$app/server';
 import Stripe from 'stripe';
 import { stripe } from '@better-auth/stripe';
+import { expo } from '@better-auth/expo';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { db } from '../index';
@@ -62,7 +63,14 @@ const subscriptionPlans = [
  */
 export const betterAuthOptions = {
 	appName: 'Master League',
-	trustedOrigins: ['http://localhost:5173', 'http://localhost:4173', 'https://masterleague.app'],
+	trustedOrigins: [
+		'http://localhost:5173',
+		'http://localhost:4173',
+		'https://masterleague.app',
+		// The phone app (masterleague-mobile, app.json "scheme"). The expo() plugin below turns its
+		// expo-origin header into Origin, and trusts exp:// (Expo Go) itself in development.
+		'masterleague://'
+	],
 
 	database: drizzleAdapter(db, {
 		provider: 'pg' // PostgreSQL
@@ -259,6 +267,8 @@ export const betterAuthOptions = {
 				}
 			}
 		}),
+		expo(),
+		// Must stay last: it sets the cookies from every plugin above on SvelteKit responses.
 		sveltekitCookies(getRequestEvent)
 	]
 } satisfies BetterAuthOptions;

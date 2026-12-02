@@ -6,3 +6,6 @@ Thumbs.db
 !.env.example
 *.tmp
 *.temp
+
+# Local development database (pnpm db:local:*)
+.dev-db/

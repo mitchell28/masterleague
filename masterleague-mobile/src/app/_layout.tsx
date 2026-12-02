@@ -1,0 +1,75 @@
+import '@/global.css';
+
+import { PortalHost } from '@rn-primitives/portal';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Toaster } from 'sonner-native';
+import { Uniwind, useUniwind } from 'uniwind';
+
+import { authClient } from '@/lib/auth-client';
+import { queryClient } from '@/lib/query-client';
+import { navTheme } from '@/lib/theme';
+import { useAppStore, useStoreHydrated } from '@/stores/app';
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+	const hydrated = useStoreHydrated();
+	const session = authClient.useSession();
+	const themePreference = useAppStore((s) => s.theme);
+	const hasOnboarded = useAppStore((s) => s.hasOnboarded);
+	const { theme } = useUniwind();
+	const signedIn = !!session.data;
+	// Home needs an account and a finished setup; everything before that is the onboarding stack.
+	const inApp = signedIn && hasOnboarded;
+
+	useEffect(() => {
+		Uniwind.setTheme(themePreference);
+	}, [themePreference]);
+
+	// No cache clearing here: it would cancel the first screen's requests mid-flight and leave it
+	// loading forever. Signing out (lib/sign-out.ts, and the 401 path in query-client.ts) clears it.
+
+	// SF Pro is the system font, so only the saved state and the session (cached in secure-store,
+	// so this is quick offline too) need to load.
+	const ready = hydrated && !session.isPending;
+	useEffect(() => {
+		if (ready) void SplashScreen.hideAsync();
+	}, [ready]);
+
+	// Keep the splash up until saved answers are known, so the first screen is the right one.
+	if (!ready) return null;
+
+	const scheme = theme === 'light' ? 'light' : 'dark';
+
+	return (
+		<GestureHandlerRootView style={{ flex: 1 }}>
+			<QueryClientProvider client={queryClient}>
+				<ThemeProvider value={navTheme[scheme]}>
+					<StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
+					<Stack screenOptions={{ headerShown: false }}>
+						<Stack.Protected guard={!inApp}>
+							<Stack.Screen name="(onboarding)" />
+						</Stack.Protected>
+						<Stack.Protected guard={inApp}>
+							<Stack.Screen name="(tabs)" />
+							<Stack.Screen name="league/[id]" />
+						</Stack.Protected>
+						<Stack.Protected guard={signedIn}>
+							<Stack.Screen
+								name="paywall"
+								options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
+							/>
+						</Stack.Protected>
+					</Stack>
+					<Toaster theme={scheme} position="top-center" />
+					<PortalHost />
+				</ThemeProvider>
+			</QueryClientProvider>
+		</GestureHandlerRootView>
+	);
+}

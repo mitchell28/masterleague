@@ -1,14 +1,26 @@
 import { betterAuth } from 'better-auth';
-import { createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { betterAuthOptions } from './betterauth-options';
 import { assignUserToDefaultOrganization } from './organization-utils';
 import { addUserToLeagueTable } from '$lib/server/utils/league-utils';
+import { areSignupsEnabled } from '$lib/server/site-settings';
 
 // Create and export the auth instance with hooks
 export const auth = betterAuth({
 	...betterAuthOptions,
 
 	hooks: {
+		// The admin "sign-ups closed" switch has to hold for every caller of Better Auth's sign-up
+		// endpoint (the website's form action, the phone app, or a direct POST), not just the web form.
+		before: createAuthMiddleware(async (ctx) => {
+			if (ctx.path === '/sign-up/email' && !(await areSignupsEnabled())) {
+				throw new APIError('FORBIDDEN', {
+					code: 'SIGNUPS_CLOSED',
+					message: 'Sign-ups are currently closed. Please try again later.'
+				});
+			}
+		}),
+
 		after: createAuthMiddleware(async (ctx) => {
 			// Handle email verification completion - add to organization and league table
 			if (ctx.path.includes('/email-otp/verify-email')) {
