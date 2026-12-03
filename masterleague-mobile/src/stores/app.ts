@@ -5,6 +5,11 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { usePredictions } from '@/stores/predictions';
 
+/** Appearance inside the app. Onboarding and the paywall always use the dark green scene. */
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+/** How the new player wants to play, from the league step: decides the invite and paywall paths. */
+export type LeagueChoice = 'main' | 'invite' | 'start';
 
 export type OnboardingAnswers = {
 	clubId: string | null;
@@ -12,15 +17,26 @@ export type OnboardingAnswers = {
 	/** Invitation id taken from a pasted invite link, or null for the main league. */
 	inviteToken: string | null;
 	notifications: 'granted' | 'denied' | 'skipped' | null;
+	leagueChoice: LeagueChoice | null;
+	/**
+	 * The score called on the welcome screen before there was an account. Kept here (so it survives
+	 * the app closing mid sign-up) until the account exists, then saved like any other pick.
+	 */
+	firstPick: { fixtureId: string; home: number; away: number } | null;
 };
 
 type AppState = {
+	theme: ThemePreference;
 	hasOnboarded: boolean;
 	hasSeenPaywall: boolean;
+	/** The Hall of Fame plays its opening only the first time it's opened. */
+	hasSeenHallOfFame: boolean;
 	answers: OnboardingAnswers;
+	setTheme: (theme: ThemePreference) => void;
 	setAnswer: <K extends keyof OnboardingAnswers>(key: K, value: OnboardingAnswers[K]) => void;
 	completeOnboarding: () => void;
 	markPaywallSeen: () => void;
+	markHallOfFameSeen: () => void;
 	resetOnboarding: () => void;
 };
 
@@ -29,26 +45,39 @@ const emptyAnswers: OnboardingAnswers = {
 	rivalIds: [],
 	inviteToken: null,
 	notifications: null,
+	leagueChoice: null,
+	firstPick: null,
 };
 
 /** Non-sensitive app state, kept in async-storage. The session itself belongs to Better Auth (secure-store). */
 export const useAppStore = create<AppState>()(
 	persist(
 		(set) => ({
+			theme: 'system',
 			hasOnboarded: false,
 			hasSeenPaywall: false,
+			hasSeenHallOfFame: false,
 			answers: emptyAnswers,
+			setTheme: (theme) => set({ theme }),
 			setAnswer: (key, value) => set((s) => ({ answers: { ...s.answers, [key]: value } })),
 			completeOnboarding: () => set({ hasOnboarded: true }),
 			markPaywallSeen: () => set({ hasSeenPaywall: true }),
-			resetOnboarding: () => set({ hasOnboarded: false, hasSeenPaywall: false, answers: emptyAnswers }),
+			markHallOfFameSeen: () => set({ hasSeenHallOfFame: true }),
+			resetOnboarding: () => set({ hasOnboarded: false, hasSeenPaywall: false, hasSeenHallOfFame: false, answers: emptyAnswers }),
 		}),
 		{
 			name: 'masterleague-app',
 			storage: createJSONStorage(() => AsyncStorage),
-			partialize: ({ hasOnboarded, hasSeenPaywall, answers }) => ({
+			// Answers saved by an older version lack the newer fields; fill them from the defaults.
+			merge: (persisted, current) => {
+				const saved = (persisted ?? {}) as Partial<AppState>;
+				return { ...current, ...saved, answers: { ...emptyAnswers, ...saved.answers } };
+			},
+			partialize: ({ theme, hasOnboarded, hasSeenPaywall, hasSeenHallOfFame, answers }) => ({
+				theme,
 				hasOnboarded,
 				hasSeenPaywall,
+				hasSeenHallOfFame,
 				answers,
 			}),
 		}

@@ -2,9 +2,11 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useUniwind } from 'uniwind';
+
 import { Glass, GLASS_RIM } from '@/components/glass';
 import { Text } from '@/components/ui/text';
-import { brand } from '@/lib/theme';
+import { useInk } from '@/lib/theme';
 
 /** The current time, refreshed every `everyMs`. */
 export function useNow(everyMs: number) {
@@ -36,16 +38,21 @@ export function short(lock: Date | null, now: Date) {
 
 
 export function Eyebrow({ children, mint = false }: { children: string; mint?: boolean }) {
+	const c = useInk();
 	return (
-		<Text className="font-body-semibold text-[13px] tracking-[1.2px] uppercase" style={{ color: mint ? brand.mint : 'rgba(255,255,255,0.7)' }}>
+		<Text className="font-body-semibold text-[13px] tracking-[1.2px] uppercase" style={{ color: mint ? c.accent : c.soft }}>
 			{children}
 		</Text>
 	);
 }
 
 export function GlassBox({ children, radius = 24, className }: { children: React.ReactNode; radius?: number; className?: string }) {
+	const { theme } = useUniwind();
 	return (
-		<View className={className} style={{ borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, borderColor: GLASS_RIM.dark }}>
+		<View
+			className={className}
+			style={{ borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, borderColor: theme === 'light' ? GLASS_RIM.light : GLASS_RIM.dark }}
+		>
 			<Glass radius={radius} />
 			{children}
 		</View>

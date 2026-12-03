@@ -2,7 +2,7 @@
 import { View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { brand } from '@/lib/theme';
+import { useInk } from '@/lib/theme';
 
 export function initials(name: string | null | undefined) {
 	const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
@@ -11,12 +11,13 @@ export function initials(name: string | null | undefined) {
 }
 
 export function Avatar({ name, size = 40 }: { name: string | null | undefined; size?: number }) {
+	const c = useInk();
 	return (
 		<View
 			className="items-center justify-center rounded-full border"
-			style={{ width: size, height: size, backgroundColor: 'rgba(49,255,154,0.12)', borderColor: 'rgba(49,255,154,0.45)' }}
+			style={{ width: size, height: size, backgroundColor: c.accentSoft, borderColor: c.accent + '73' }}
 		>
-			<Text className="font-display-bold" style={{ color: brand.mint, fontSize: size * 0.36, lineHeight: size * 0.44 }}>
+			<Text className="font-display-bold" style={{ color: c.accent, fontSize: size * 0.36, lineHeight: size * 0.44 }}>
 				{initials(name)}
 			</Text>
 		</View>

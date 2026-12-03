@@ -11,8 +11,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import type { AppLeague } from '@/lib/api-types';
 import { haptics } from '@/lib/haptics';
+import { useInk } from '@/lib/theme';
 
 export function StandingStrip({ league, inviteWaiting }: { league: AppLeague; inviteWaiting: boolean }) {
+	const c = useInk();
 	return (
 		<View className="gap-3">
 			<Pressable
@@ -23,31 +25,31 @@ export function StandingStrip({ league, inviteWaiting }: { league: AppLeague; in
 					router.push({ pathname: '/league/[id]', params: { id: league.id } });
 				}}
 				className="flex-row items-end pb-3.5 active:opacity-70"
-				style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.22)' }}
+				style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.hairline }}
 			>
 				<Column label="Points">
-					<Text className="font-display-bold text-[24px] leading-[30px] text-white" style={{ fontVariant: ['tabular-nums'] }}>
+					<Text className="font-display-bold text-[24px] leading-[30px] text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
 						{league.points}
 					</Text>
 				</Column>
 				<Column label="Rank">
 					<View className="flex-row items-baseline gap-1">
-						<Text className="font-display-bold text-[24px] leading-[30px] text-white" style={{ fontVariant: ['tabular-nums'] }}>
+						<Text className="font-display-bold text-[24px] leading-[30px] text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
 							{league.position ? `#${league.position}` : '–'}
 						</Text>
-						{league.position ? <Text className="font-body-semibold text-[12px] text-white">of {league.players}</Text> : null}
+						{league.position ? <Text className="font-body-semibold text-[12px] text-foreground">of {league.players}</Text> : null}
 					</View>
 				</Column>
 				<Column label="Exact">
-					<Text className="font-display-bold text-[24px] leading-[30px] text-white" style={{ fontVariant: ['tabular-nums'] }}>
+					<Text className="font-display-bold text-[24px] leading-[30px] text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
 						{league.exact}
 					</Text>
 				</Column>
 			</Pressable>
 			{inviteWaiting ? (
-				<View className="flex-row items-center gap-2 self-center rounded-full px-3.5 py-1.5" style={{ backgroundColor: 'rgba(49,255,154,0.12)' }}>
-					<Text className="text-[13px] text-white">You’ve been invited to a league</Text>
-					<Text className="font-body-semibold text-mint text-[13px]">Join</Text>
+				<View className="flex-row items-center gap-2 self-center rounded-full px-3.5 py-1.5" style={{ backgroundColor: c.accentSoft }}>
+					<Text className="text-[13px] text-foreground">You’ve been invited to a league</Text>
+					<Text className="font-body-semibold text-highlight text-[13px]">Join</Text>
 				</View>
 			) : null}
 		</View>
@@ -59,7 +61,7 @@ function Column({ label, children }: { label: string; children: React.ReactNode 
 	return (
 		<View className="flex-1 items-center gap-0.5">
 			{children}
-			<Text className="font-body-semibold text-[10px] tracking-[1.2px] text-white uppercase">{label}</Text>
+			<Text className="font-body-semibold text-[10px] tracking-[1.2px] text-foreground uppercase">{label}</Text>
 		</View>
 	);
 }

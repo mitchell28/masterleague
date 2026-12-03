@@ -28,6 +28,7 @@ import { LOGO_SIZE } from '@/constants/onboarding';
 import { API_URL, authClient, authErrorMessage } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
 import { quickFadeIn, riseIn } from '@/lib/motion';
+import { carryOverFirstRun } from '@/lib/first-run';
 import { pendingAccount } from '@/lib/pending-account';
 import { signInSchema, signUpSchema, type SignUpValues } from '@/schemas/auth';
 import { useAppStore } from '@/stores/app';
@@ -36,7 +37,9 @@ type Mode = 'signup' | 'signin';
 type InputRef = ComponentRef<typeof TextInput>;
 
 export default function AccountScreen() {
-	const params = useLocalSearchParams<{ mode?: 'returning' }>();
+	// `email` comes from an invite: it only works for the address it was sent to.
+	const params = useLocalSearchParams<{ mode?: 'returning'; email?: string }>();
+	const keepingPick = useAppStore((s) => !!s.answers.firstPick);
 	const linkedMode: Mode = params.mode === 'returning' ? 'signin' : 'signup';
 	const [mode, setMode] = useState<Mode>(linkedMode);
 	// Follow the link if the screen is reopened with a different mode (React's "adjust state on prop change").
@@ -63,7 +66,7 @@ export default function AccountScreen() {
 			modeRef.current === 'signup'
 				? zodResolver(signUpSchema)(values, context, options)
 				: (zodResolver(signInSchema)(values, context, options as never) as unknown as ReturnType<Resolver<SignUpValues>>),
-		defaultValues: { firstName: '', lastName: '', email: '', password: '' },
+		defaultValues: { firstName: '', lastName: '', email: params.email ?? '', password: '' },
 		// Errors appear after the first submit, then update live as you type.
 		mode: 'onSubmit',
 		reValidateMode: 'onChange',
@@ -82,7 +85,8 @@ export default function AccountScreen() {
 		}
 		pendingAccount.set({ email: address, password: secret, returning });
 		haptics.success();
-		router.push({ pathname: '/verify', params: { email: address } });
+		// `fresh` marks a new sign-up, so the code screen carries the onboarding progress bar.
+		router.push({ pathname: '/verify', params: returning ? { email: address } : { email: address, fresh: '1' } });
 	};
 
 	const submit = handleSubmit(
@@ -112,6 +116,7 @@ export default function AccountScreen() {
 				return;
 			}
 			haptics.success();
+			await carryOverFirstRun(); // A pick or invite from before signing in still counts.
 			completeOnboarding(); // Returning players skip setup; the root guard takes them to Home.
 		},
 		() => haptics.warning()
@@ -148,7 +153,7 @@ export default function AccountScreen() {
 			<StatusBar style="light" />
 			<Backdrop />
 			<SafeAreaView className="flex-1" edges={['top', 'bottom']}>
-				<View className="h-16 flex-row items-center justify-center px-6">
+				<View className="h-14 flex-row items-center justify-center px-6">
 					<View className="absolute left-6">
 						<NativeIconButton
 							systemImage="chevron.left"
@@ -158,14 +163,19 @@ export default function AccountScreen() {
 							fallbackIcon={<ChevronLeft size={22} color="#FFFFFF" />}
 						/>
 					</View>
-					<Image source={require('@/assets/brand/masterleague.svg')} style={LOGO_SIZE} contentFit="contain" accessibilityLabel="Master League" />
+					{/* A new sign-up sees the onboarding progress bar here (drawn by the layout) instead of the logo. */}
+					{linkedMode === 'signup' ? (
+						<View style={LOGO_SIZE} />
+					) : (
+						<Image source={require('@/assets/brand/masterleague.svg')} style={LOGO_SIZE} contentFit="contain" accessibilityLabel="Master League" />
+					)}
 				</View>
 
 				<KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
 					<ScrollView contentContainerClassName="gap-6 px-7 pt-8 pb-6" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 						<Animated.View key={mode} entering={quickFadeIn} className="items-center gap-2">
 							<Text accessibilityRole="header" className="font-display-regular text-center text-[28px] leading-[33px] tracking-[-0.2px] text-white uppercase">
-								{signUp ? 'Create your account' : 'Sign in to your account'}
+								{signUp ? (keepingPick ? 'Keep your pick' : 'Create your account') : 'Sign in to your account'}
 							</Text>
 							<Text className="text-center text-[15px] leading-6 text-white/70">
 								{signUp ? 'Already have an account? ' : 'Don’t have an account? '}

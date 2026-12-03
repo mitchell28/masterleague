@@ -8,14 +8,25 @@ import type { AppLeague } from '@/lib/api-types';
 import { authClient } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
 import { confirmSignOut } from '@/lib/sign-out';
-import { useAppStore } from '@/stores/app';
+import { useInk } from '@/lib/theme';
+import { cn } from '@/lib/utils';
+import { useAppStore, type ThemePreference } from '@/stores/app';
+
+const THEMES: { value: ThemePreference; label: string }[] = [
+	{ value: 'system', label: 'System' },
+	{ value: 'light', label: 'Light' },
+	{ value: 'dark', label: 'Dark' },
+];
 
 function Heading({ children }: { children: string }) {
-	return <Text className="font-body-semibold text-xs tracking-[1.5px] text-white/60 uppercase">{children}</Text>;
+	return <Text className="font-body-semibold text-xs tracking-[1.5px] text-muted-foreground uppercase">{children}</Text>;
 }
 
 export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 	const resetOnboarding = useAppStore((s) => s.resetOnboarding);
+	const theme = useAppStore((s) => s.theme);
+	const setTheme = useAppStore((s) => s.setTheme);
+	const c = useInk();
 	const email = authClient.useSession().data?.user.email;
 
 	return (
@@ -28,10 +39,10 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 							key={league.id}
 							onPress={() => router.push({ pathname: '/league/[id]', params: { id: league.id } })}
 							className="flex-row items-center justify-between rounded-2xl px-4 py-3.5 active:opacity-70"
-							style={{ backgroundColor: '#FFFFFF14' }}
+							style={{ backgroundColor: c.row }}
 						>
-							<Text className="text-[15px] text-white">{league.name}</Text>
-							<Text className="text-[15px] text-white/60">{league.position ? `#${league.position} of ${league.players}` : `${league.players} players`}</Text>
+							<Text className="text-[15px] text-foreground">{league.name}</Text>
+							<Text className="text-[15px] text-muted-foreground">{league.position ? `#${league.position} of ${league.players}` : `${league.players} players`}</Text>
 						</Pressable>
 					))}
 				</View>
@@ -45,8 +56,31 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 			</View>
 
 			<View className="gap-3">
+				<Heading>Appearance</Heading>
+				<View className="bg-muted flex-row rounded-full p-1" accessibilityRole="radiogroup">
+					{THEMES.map((option) => {
+						const active = option.value === theme;
+						return (
+							<Pressable
+								key={option.value}
+								accessibilityRole="radio"
+								accessibilityState={{ selected: active }}
+								onPress={() => {
+									haptics.tick();
+									setTheme(option.value);
+								}}
+								className={cn('h-10 flex-1 items-center justify-center rounded-full', active && 'bg-card')}
+							>
+								<Text className={cn('text-sm', active ? 'font-body-semibold text-foreground' : 'text-muted-foreground')}>{option.label}</Text>
+							</Pressable>
+						);
+					})}
+				</View>
+			</View>
+
+			<View className="gap-3">
 				<Heading>Account</Heading>
-				{email ? <Text className="text-[15px] text-white">{email}</Text> : null}
+				{email ? <Text className="text-[15px] text-foreground">{email}</Text> : null}
 				<Button
 					variant="outline"
 					size="pill"

@@ -7,6 +7,7 @@
  * Settings (moving on just closes it).
  */
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { Bell, Check, Trophy, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
@@ -14,6 +15,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
+import { ScopedTheme } from 'uniwind';
 
 import { Glass, GLASS_RIM } from '@/components/glass';
 import { GlassBox } from '@/components/home/hero-kit';
@@ -34,7 +36,17 @@ type PlanKey = keyof typeof PLANS;
 
 const FEATURES = ['Up to 25 mates in your league', 'Custom scoring rules', 'Advanced stats for every player'];
 
-export default function Paywall() {
+/** Always on the dark green scene, like onboarding, even when the app is in light mode. */
+export default function PaywallScreen() {
+	return (
+		<ScopedTheme theme="dark">
+			<StatusBar style="light" />
+			<Paywall />
+		</ScopedTheme>
+	);
+}
+
+function Paywall() {
 	const insets = useSafeAreaInsets();
 	const iconColor = brand.chalk;
 	const [plan, setPlan] = useState<PlanKey>('yearly');
@@ -127,7 +139,7 @@ export default function Paywall() {
 				</Animated.View>
 			</ScrollView>
 
-			<View className="gap-1 px-6 pt-2 pb-2">
+			<View className="gap-4 px-6 pt-2 pb-2">
 				{/* Fades the scrolling plans out above the buttons, so it's clear there's more to scroll. */}
 				<LinearGradient
 					pointerEvents="none"

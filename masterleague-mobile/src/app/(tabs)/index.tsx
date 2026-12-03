@@ -27,7 +27,7 @@ import { haptics } from '@/lib/haptics';
 import { riseIn } from '@/lib/motion';
 import { refreshIfOnline } from '@/lib/network';
 import { prefetchLeagues, useMe } from '@/lib/queries';
-import { brand } from '@/lib/theme';
+import { ink, useInk } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
 import { useAppStore } from '@/stores/app';
 
@@ -35,6 +35,7 @@ const enter = (i: number) => riseIn(70 * i, 10);
 
 export default function Home() {
 	const session = authClient.useSession();
+	const c = useInk();
 	const inviteToken = useAppStore((s) => s.answers.inviteToken);
 	const gw = useGameweekView();
 	const me = useMe();
@@ -72,7 +73,7 @@ export default function Home() {
 									void me.refetch();
 								})
 							}
-							tintColor={brand.mint}
+							tintColor={c.accent}
 						/>
 					}
 				>
@@ -88,7 +89,12 @@ export default function Home() {
 						>
 							<Avatar name={session.data?.user.name} />
 						</Pressable>
-						<Image source={require('@/assets/brand/masterleague.svg')} style={{ width: 84, height: 40 }} contentFit="contain" accessibilityLabel="Master League" />
+						<Image
+							source={c === ink.light ? require('@/assets/brand/masterleague-light.svg') : require('@/assets/brand/masterleague.svg')}
+							style={{ width: 84, height: 40 }}
+							contentFit="contain"
+							accessibilityLabel="Master League"
+						/>
 						{/* Keeps the logo centred. */}
 						<View className="size-10" />
 					</Animated.View>

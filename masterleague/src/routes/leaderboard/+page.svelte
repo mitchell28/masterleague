@@ -6,7 +6,6 @@
 	import { page } from '$app/state';
 	import { navigating } from '$app/stores';
 	import WeekSelector from '$lib/components/WeekSelector.svelte';
-	import RankingsChart from '$lib/components/RankingsChart.svelte';
 
 	// Props and state
 	let { data } = $props<{ data: PageData }>();
@@ -427,15 +426,6 @@
 					</tbody>
 				</table>
 			</div>
-		</div>
-
-		<!-- Rankings Chart -->
-		<div class="mt-8">
-			<RankingsChart 
-				rankingHistory={data.rankingHistory || []} 
-				availableWeeks={data.availableWeeks || []} 
-				currentUserId={data.currentUserId || ''} 
-			/>
 		</div>
 
 		<!-- Legend simplified with mobile responsive design -->

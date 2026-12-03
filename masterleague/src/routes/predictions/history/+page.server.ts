@@ -59,7 +59,6 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 		.where(
 			and(
 				eq(predictions.userId, userId),
-				eq(predictions.organizationId, org.id),
 				eq(fixtures.season, CURRENT_SEASON),
 				// Only completed weeks (week strictly less than current week, or finished status)
 				lt(fixtures.weekId, currentWeek)

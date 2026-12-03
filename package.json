@@ -8,6 +8,9 @@
 		"db:local": "scripts/local-db.sh",
 		"build": "pnpm --filter masterleague build",
 		"check": "pnpm --filter masterleague check",
-		"mobile": "pnpm --filter masterleague-mobile start"
+		"mobile": "pnpm --filter masterleague-mobile start",
+		"mobile:ios": "pnpm --filter masterleague-mobile ios",
+		"mobile:android": "pnpm --filter masterleague-mobile android"
 	}
 }
+

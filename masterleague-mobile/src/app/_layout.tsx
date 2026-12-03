@@ -39,15 +39,17 @@ export default function RootLayout() {
 	const cacheReady = useCacheRestored();
 	const session = authClient.useSession();
 	const hasOnboarded = useAppStore((s) => s.hasOnboarded);
+	const themePreference = useAppStore((s) => s.theme);
 	const { theme } = useUniwind();
 	const signedIn = !!session.data;
 	// Home needs an account and a finished setup; everything before that is the onboarding stack.
 	const inApp = signedIn && hasOnboarded;
 
-	// One look everywhere: the welcome screen's dark green scene, whatever the phone's appearance.
+	// Onboarding is always the welcome screen's dark green scene; inside the app, the Appearance
+	// setting (System follows the phone). The paywall keeps itself dark (see paywall.tsx).
 	useEffect(() => {
-		Uniwind.setTheme('dark');
-	}, []);
+		Uniwind.setTheme(inApp ? themePreference : 'dark');
+	}, [inApp, themePreference]);
 
 	// No cache clearing here: it would cancel the first screen's requests mid-flight and leave it
 	// loading forever. Signing out (lib/sign-out.ts, and the 401 path in query-client.ts) clears it.
@@ -76,6 +78,7 @@ export default function RootLayout() {
 						<Stack.Protected guard={inApp}>
 							<Stack.Screen name="(tabs)" />
 							<Stack.Screen name="league/[id]" />
+							<Stack.Screen name="hall-of-fame" />
 						</Stack.Protected>
 						<Stack.Protected guard={signedIn}>
 							<Stack.Screen

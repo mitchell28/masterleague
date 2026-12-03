@@ -21,6 +21,10 @@ export default function TabsLayout() {
 				<NativeTabs.Trigger.Icon sf={{ default: 'soccerball', selected: 'soccerball' }} md="sports_soccer" />
 				<NativeTabs.Trigger.Label>Predict</NativeTabs.Trigger.Label>
 			</NativeTabs.Trigger>
+			<NativeTabs.Trigger name="leaderboard">
+				<NativeTabs.Trigger.Icon sf={{ default: 'trophy', selected: 'trophy.fill' }} md="leaderboard" />
+				<NativeTabs.Trigger.Label>Leaderboard</NativeTabs.Trigger.Label>
+			</NativeTabs.Trigger>
 			<NativeTabs.Trigger name="settings">
 				<NativeTabs.Trigger.Icon sf={{ default: 'gearshape', selected: 'gearshape.fill' }} md="settings" />
 				<NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>

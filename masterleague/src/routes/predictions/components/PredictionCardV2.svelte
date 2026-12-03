@@ -123,15 +123,11 @@
 	});
 
 	// Direct handler for score changes - debounce to prevent too many updates
-	let updateTimeout: ReturnType<typeof setTimeout> | null = null;
+	// Report every change straight away: the page batches saves itself, and a delay here could
+	// lose a change made just before a reload
 	function handleScoreChange() {
 		if (!readOnly) {
-			if (updateTimeout) {
-				clearTimeout(updateTimeout);
-			}
-			updateTimeout = setTimeout(() => {
-				onUpdate(homeScore, awayScore);
-			}, 300); // Increased debounce to 300ms
+			onUpdate(homeScore, awayScore);
 		}
 	}
 

@@ -1,0 +1,365 @@
+/*
+ * The public pages' look (landing, Hall of Fame): the website's navy, Gunterz type, angled corners
+ * and mint buttons, with the mobile app's spacing, white-70% secondary text and mint accents.
+ * Everything is scoped under .ml so the rest of the site keeps its own style.
+ */
+.ml {
+	--ml-mint: #31ff9a;
+	--ml-mint-ink: #002815;
+	--ml-mint-soft: rgba(49, 255, 154, 0.16);
+	--ml-text: #ffffff;
+	--ml-soft: rgba(255, 255, 255, 0.72);
+	--ml-faint: rgba(255, 255, 255, 0.45);
+	--ml-chip: rgba(255, 255, 255, 0.1);
+	--ml-rim: rgba(255, 255, 255, 0.2);
+	--ml-divider: rgba(255, 255, 255, 0.12);
+	--ml-glass: rgba(255, 255, 255, 0.07);
+	--ml-glass-strong: rgba(255, 255, 255, 0.11);
+	--ml-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+	position: relative;
+	isolation: isolate;
+	color: var(--ml-text);
+	font-family:
+		-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, 'Segoe UI',
+		Roboto, 'Helvetica Neue', Arial, sans-serif;
+	font-size: 17px;
+	line-height: 1.5;
+	-webkit-font-smoothing: antialiased;
+}
+
+.ml :is(h1, h2, h3, h4) {
+	font-family: inherit;
+	font-weight: 800;
+	letter-spacing: -0.025em;
+	line-height: 1;
+	text-transform: uppercase;
+	text-wrap: balance;
+}
+
+.ml .ml-content {
+	position: relative;
+	z-index: 1;
+}
+
+.ml .ml-frame {
+	margin-inline: auto;
+	max-width: 1280px;
+	padding-inline: clamp(20px, 4vw, 40px);
+}
+
+.ml .ml-soft {
+	color: var(--ml-soft);
+}
+
+.ml .ml-mint {
+	color: var(--ml-mint);
+}
+
+.ml .tabular {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Glass: the app's card surface */
+.ml .glass {
+	position: relative;
+	border-radius: 28px;
+	background: var(--ml-glass);
+	box-shadow: inset 0 0 0 1px var(--ml-rim);
+	-webkit-backdrop-filter: blur(28px) saturate(150%);
+	backdrop-filter: blur(28px) saturate(150%);
+}
+
+/* Pills: the app's buttons and tags */
+.ml .pill {
+	display: inline-flex;
+	min-height: 52px;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	border-radius: 999px;
+	padding-inline: 26px;
+	font-size: 17px;
+	font-weight: 600;
+	white-space: nowrap;
+	transition:
+		transform 160ms var(--ml-ease),
+		background-color 160ms ease,
+		color 160ms ease;
+}
+
+.ml .pill:active {
+	transform: scale(0.97);
+}
+
+.ml .pill:focus-visible,
+.ml .focusable:focus-visible {
+	outline: 2px solid var(--ml-mint);
+	outline-offset: 3px;
+}
+
+.ml .pill-white {
+	background: #fff;
+	color: #07120c;
+}
+
+.ml .pill-white:hover {
+	background: var(--ml-mint);
+	color: var(--ml-mint-ink);
+}
+
+.ml .pill-glass {
+	background: var(--ml-glass-strong);
+	box-shadow: inset 0 0 0 1px var(--ml-rim);
+	color: #fff;
+	-webkit-backdrop-filter: blur(20px);
+	backdrop-filter: blur(20px);
+}
+
+.ml .pill-glass:hover {
+	background: rgba(255, 255, 255, 0.18);
+}
+
+.ml .tag {
+	display: inline-flex;
+	height: 28px;
+	align-items: center;
+	border-radius: 999px;
+	padding-inline: 11px;
+	font-size: 13px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.ml .tag-mint {
+	background: var(--ml-mint);
+	color: var(--ml-mint-ink);
+}
+
+.ml .tag-soft {
+	background: var(--ml-mint-soft);
+	color: var(--ml-mint);
+}
+
+.ml .tag-none {
+	background: var(--ml-chip);
+	color: var(--ml-soft);
+}
+
+/* Rows inside a glass list, split like the app's hairline dividers */
+.ml .rows > * + * {
+	box-shadow: inset 0 1px 0 var(--ml-divider);
+}
+
+/* Entrances: hidden only once script has marked an element as below the fold */
+.ml [data-reveal='pending'] {
+	opacity: 0;
+	transform: translateY(24px);
+}
+
+.ml [data-reveal='shown'] {
+	opacity: 1;
+	transform: none;
+	transition:
+		opacity 700ms var(--ml-ease),
+		transform 700ms var(--ml-ease);
+	transition-delay: var(--reveal-delay, 0ms);
+}
+
+.ml .rise {
+	animation: ml-rise 800ms var(--ml-ease) both;
+	animation-delay: var(--rise-delay, 0ms);
+}
+
+@keyframes ml-rise {
+	from {
+		opacity: 0;
+		transform: translateY(22px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes ml-pop {
+	0% {
+		transform: scale(0.8);
+		opacity: 0.4;
+	}
+	60% {
+		transform: scale(1.06);
+	}
+	100% {
+		transform: scale(1);
+		opacity: 1;
+	}
+}
+
+.ml .pop {
+	animation: ml-pop 320ms var(--ml-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ml .rise,
+	.ml .pop {
+		animation: none;
+	}
+
+	.ml [data-reveal='pending'],
+	.ml [data-reveal='shown'] {
+		opacity: 1;
+		transform: none;
+		transition: none;
+	}
+
+	.ml .pill {
+		transition: none;
+	}
+}
+
+/* ---------- Page sections shared by the public pages ---------- */
+
+/* ---------- Bands: the page's sections, each a full-width field ---------- */
+
+.ml .band {
+	position: relative;
+	background: #080d19;
+	padding-block: clamp(80px, 9vw, 136px);
+}
+
+.ml .band-raised {
+	background: #0c1323;
+}
+
+.ml .section-head.centred {
+	margin-inline: auto;
+	max-width: 760px;
+	text-align: center;
+}
+
+.ml .section-head.centred .section-lede {
+	margin-inline: auto;
+}
+
+.ml .section-title {
+	font-size: calc(clamp(40px, 5.4vw, 72px) * var(--ml-head, 1));
+}
+
+.ml .section-lede {
+	margin-top: 20px;
+	max-width: 46ch;
+	font-size: 19px;
+	line-height: 1.55;
+	color: var(--ml-soft);
+}
+
+.ml .split {
+	display: grid;
+	gap: 56px;
+	align-items: center;
+}
+
+@media (min-width: 1024px) {
+	.ml .split {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 88px;
+	}
+}
+
+.ml .actions {
+	margin-top: 36px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+
+/* ---------- Call to action ---------- */
+
+.ml .cta {
+	background: var(--ml-mint);
+	color: var(--ml-mint-ink);
+	padding-block: clamp(72px, 8vw, 112px);
+}
+
+.ml .cta-inner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 32px;
+}
+
+.ml .cta-title {
+	font-size: calc(clamp(40px, 5.6vw, 80px) * var(--ml-head, 1));
+}
+
+.ml .cta-lede {
+	margin-top: 14px;
+	font-size: 19px;
+	font-weight: 500;
+}
+
+.ml .cta .pill-dark {
+	background: #080d19;
+	color: #fff;
+}
+
+.ml .cta .pill-dark:hover {
+	background: #fff;
+	color: #080d19;
+}
+
+/* ---------- The website's touches on the app's layout ---------- */
+
+/* Gunterz, the website's display face, for headings and every big number or name. It runs about
+   half as wide again as a system face, so the biggest type is scaled down to match. */
+.ml {
+	--ml-big: 0.66;
+	--ml-head: 0.8;
+	font-family: 'Work Sans Variable', system-ui, sans-serif;
+}
+
+.ml :is(h1, h2, h3, h4, .display) {
+	font-family: 'Gunterz', sans-serif;
+	font-weight: 900;
+	letter-spacing: 0.01em;
+	line-height: 0.95;
+}
+
+/* Solid navy panels with the website's angled corners */
+.ml .glass {
+	border-radius: 0;
+	background: rgba(13, 19, 38, 0.92);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px));
+}
+
+.ml :is(.tag, .step, .multiplier label) {
+	border-radius: 4px;
+}
+
+/* Square buttons with a clipped corner, like the website's nav; the main one is mint */
+.ml .pill {
+	border-radius: 0;
+	clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+	font-weight: 700;
+}
+
+.ml .pill-glass {
+	clip-path: none;
+}
+
+.ml .pill-white {
+	background: var(--ml-mint);
+	color: var(--ml-mint-ink);
+}
+
+.ml .pill-white:hover {
+	background: #fff;
+	color: #07120c;
+}

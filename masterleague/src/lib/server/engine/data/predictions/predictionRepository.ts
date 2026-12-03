@@ -4,15 +4,14 @@ import {
 	predictions,
 	leagueTable,
 	type Fixture,
-	type Prediction,
-	type LeagueTable
+	type Prediction
 } from '../../../db/schema.js';
 import { eq, and, desc, inArray, isNull, sql } from 'drizzle-orm';
 import { calculatePredictionPoints } from '../../shared/utils.js';
 import { user } from '../../../db/auth/auth-schema.js';
-import { randomUUID } from 'crypto';
 // Import background functions for automatic leaderboard updates
 import { recalculateLeaderboard } from '../../analytics/leaderboard.js';
+import { refreshLeagueRows } from '../league-rows.js';
 import { CURRENT_SEASON } from '../../../config/season.js';
 
 /**
@@ -112,62 +111,10 @@ export async function processPredictionsForFixture(
 		totalPointsAllocated += points;
 	}
 
-	// Update league table entries for affected users, grouped by organization
+	// Rebuild these players' rows in every league they're in, from their picks: a pick counts in
+	// all of a player's leagues, not just the one active when it was made (see league-rows.ts).
 	const affectedUsers = Array.from(userUpdateMap.keys());
-	const affectedOrganizations = new Set<string>();
-
-	for (const userId of affectedUsers) {
-		const userData = userUpdateMap.get(userId)!;
-
-		// Get the user's organization for this prediction (we need to get it from one of their predictions)
-		const userPrediction = fixturePredictions.find((p) => p.userId === userId);
-		if (!userPrediction?.organizationId) {
-			console.warn(`No organization found for user ${userId} in fixture ${fixtureId}`);
-			continue;
-		}
-
-		affectedOrganizations.add(userPrediction.organizationId);
-
-		// Get existing league table entry for this user and organization
-		const existingEntry: LeagueTable | undefined = await db
-			.select()
-			.from(leagueTable)
-			.where(
-				and(
-					eq(leagueTable.userId, userId),
-					eq(leagueTable.organizationId, userPrediction.organizationId)
-				)
-			)
-			.then((rows) => rows[0]);
-
-		if (existingEntry) {
-			// Update existing entry
-			await db
-				.update(leagueTable)
-				.set({
-					totalPoints: existingEntry.totalPoints + userData.points,
-					correctScorelines: existingEntry.correctScorelines + userData.correctScore,
-					correctOutcomes: existingEntry.correctOutcomes + userData.correctOutcome,
-					completedFixtures: (existingEntry.completedFixtures ?? 0) + 1,
-					lastUpdated: new Date()
-				})
-				.where(eq(leagueTable.id, existingEntry.id));
-		} else {
-			// Create new entry if it doesn't exist
-			await db.insert(leagueTable).values({
-				id: randomUUID(),
-				userId: userId,
-				organizationId: userPrediction.organizationId,
-				season: CURRENT_SEASON,
-				totalPoints: userData.points,
-				correctScorelines: userData.correctScore,
-				correctOutcomes: userData.correctOutcome,
-				predictedFixtures: 1,
-				completedFixtures: 1,
-				lastUpdated: new Date()
-			});
-		}
-	}
+	const affectedOrganizations = await refreshLeagueRows(affectedUsers, CURRENT_SEASON);
 
 	// Trigger leaderboard recalculation for affected organizations
 	// This runs in the background and doesn't block the response

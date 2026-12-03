@@ -1,7 +1,7 @@
 /**
  * The onboarding football: a clean, stylised cartoon ball drawn by one Skia runtime shader (Metal on
- * iOS, works in Expo Go, no 3D engine): flat cel shading with mint-tinted shadows, bold ink seams and
- * outline, a crisp highlight and a soft ground shadow. For each pixel it finds the point on a lit sphere, rotates it, and
+ * iOS, works in Expo Go, no 3D engine): flat cel shading with mint-tinted shadows, bold ink seams,
+ * a soft darkening towards the rim (no outline) and a soft ground shadow. For each pixel it finds the point on a lit sphere, rotates it, and
  * colours it by which panel of a truncated icosahedron it falls in: 12 dark pentagons around the
  * icosahedron's vertices and 20 white hexagons around the dodecahedron's (weighted by the panels'
  * real sizes).
@@ -92,14 +92,10 @@ half4 main(float2 fragCoord) {
 	float seam = 1.0 - smoothstep(0.03, 0.045, st.y - st.x);
 	col = mix(col, ink, seam);
 
-	// Crisp cartoon highlight.
-	float2 h = (s - float2(-0.36, 0.44)) * float2(1.0, 1.5);
-	float highlight = 1.0 - smoothstep(0.15, 0.15 + pxs * 1.5, length(h));
-	col = mix(col, whiteLit, highlight * mix(0.9, 0.35, st.z * (1.0 - seam)));
+	// Rounds off towards the rim instead of an outline, so the edge still reads on the green.
+	col *= mix(1.0, 0.82, smoothstep(0.72, 1.0, dist));
 
-	// Bold outline, anti-aliased on both edges.
-	float outlineW = 3.0 * pxs;
-	col = mix(col, ink, smoothstep(1.0 - outlineW - pxs, 1.0 - outlineW, dist));
+	// Anti-aliased edge.
 	float alpha = 1.0 - smoothstep(1.0 - pxs, 1.0 + pxs, dist);
 	float4 res = float4(col * alpha, alpha) + under * (1.0 - alpha);
 	return half4(res);

@@ -16,7 +16,7 @@ import { KickoffCardHero } from '@/components/home/kickoff-card';
 import { LiveDot } from '@/components/home/section-header';
 import { Text } from '@/components/ui/text';
 import type { MatchFixture, Prediction } from '@/lib/fixtures';
-import { brand } from '@/lib/theme';
+import { brand, useInk } from '@/lib/theme';
 
 type HeroVariant = 'kickoff' | 'week' | 'live';
 
@@ -60,10 +60,10 @@ function NothingOpen({ week, liveCount }: { week: number | null; liveCount: numb
 	return (
 		<View className="gap-2 py-6">
 			<Eyebrow>{week ? `Gameweek ${week}` : 'This week'}</Eyebrow>
-			<Text className="font-display-regular text-[32px] leading-[37px] tracking-[-0.2px] text-white uppercase">
+			<Text className="font-display-regular text-[32px] leading-[37px] tracking-[-0.2px] text-foreground uppercase">
 				{liveCount ? 'Matches under way' : 'Nothing to predict yet'}
 			</Text>
-			<Text className="text-[16px] leading-6 text-white/70">
+			<Text className="text-[16px] leading-6 text-muted-foreground">
 				{liveCount ? `${liveCount} live now. Your picks are locked in.` : 'Fixtures appear here as soon as they’re out.'}
 			</Text>
 		</View>
@@ -87,12 +87,13 @@ function OutcomePill({ pick, home, away, multiplier }: { pick: Prediction | null
 }
 
 function Pill({ children, tone }: { children: React.ReactNode; tone: 'exact' | 'result' | 'none' }) {
+	const c = useInk();
 	const style =
 		tone === 'exact'
 			? { backgroundColor: brand.mint, color: brand.mintInk }
 			: tone === 'result'
-				? { backgroundColor: 'rgba(49,255,154,0.16)', color: brand.mint }
-				: { backgroundColor: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.7)' };
+				? { backgroundColor: c.accentSoft, color: c.accent }
+				: { backgroundColor: c.chip, color: c.soft };
 	return (
 		<View className="h-7 items-center justify-center rounded-full px-2.5" style={{ backgroundColor: style.backgroundColor }}>
 			<Text className="font-body-semibold text-[12px]" style={{ color: style.color, fontVariant: ['tabular-nums'] }}>
@@ -119,10 +120,10 @@ function MyWeekHero({ week, fixtures, pointsById, pick, open, predicted, nextLoc
 			<View className="gap-1">
 				<Eyebrow mint>{week ? `Gameweek ${week} so far` : 'This week so far'}</Eyebrow>
 				<View className="flex-row items-baseline gap-2">
-					<Text className="font-display-bold text-[72px] leading-[76px] tracking-[-2px] text-white" style={{ fontVariant: ['tabular-nums'] }}>
+					<Text className="font-display-bold text-[72px] leading-[76px] tracking-[-2px] text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
 						{points}
 					</Text>
-					<Text className="font-display-regular text-[24px] text-white/70 uppercase">pts</Text>
+					<Text className="font-display-regular text-[24px] text-muted-foreground uppercase">pts</Text>
 				</View>
 			</View>
 			<View className="flex-row flex-wrap gap-2">
@@ -131,7 +132,7 @@ function MyWeekHero({ week, fixtures, pointsById, pick, open, predicted, nextLoc
 				<Pill tone="none">{`${scored.length} of ${fixtures.length} played`}</Pill>
 			</View>
 			{left > 0 && nextLock ? (
-				<Text className="text-[15px] text-white/70">
+				<Text className="text-[15px] text-muted-foreground">
 					{left} still to predict · next locks in {short(nextLock, now)}
 				</Text>
 			) : null}
@@ -143,6 +144,7 @@ function MyWeekHero({ week, fixtures, pointsById, pick, open, predicted, nextLoc
 
 function LiveHero({ fixtures, pick }: HeroProps) {
 	const now = useNow(30_000);
+	const c = useInk();
 	const live = fixtures.filter((f) => f.status === 'IN_PLAY');
 	const upcoming = fixtures
 		.filter((f) => f.status === 'TIMED' && f.kickoff.getTime() > now.getTime())
@@ -161,12 +163,12 @@ function LiveHero({ fixtures, pick }: HeroProps) {
 						{live.length ? <LiveDot /> : null}
 						<Eyebrow mint={!live.length}>{live.length ? `${live.length} live now` : 'Nothing live yet'}</Eyebrow>
 					</View>
-					<Text className="font-display-regular text-[28px] leading-[33px] tracking-[-0.2px] text-white uppercase">
+					<Text className="font-display-regular text-[28px] leading-[33px] tracking-[-0.2px] text-foreground uppercase">
 						{live.length ? 'Your picks live' : 'Next up'}
 					</Text>
 				</View>
 				{live.length ? (
-					<Text className="font-display-bold text-mint pb-1 text-[28px]" style={{ fontVariant: ['tabular-nums'] }}>
+					<Text className="font-display-bold text-highlight pb-1 text-[28px]" style={{ fontVariant: ['tabular-nums'] }}>
 						+{livePoints} pts
 					</Text>
 				) : null}
@@ -179,18 +181,18 @@ function LiveHero({ fixtures, pick }: HeroProps) {
 							<View
 								key={f.id}
 								className="flex-row items-center gap-3 py-3"
-								style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.14)' } : undefined}
+								style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider } : undefined}
 							>
 								<View className="flex-row items-center gap-2">
 									<Image source={{ uri: f.home.crest }} style={{ width: 26, height: 26 }} contentFit="contain" />
-									<Text className="font-display-bold w-14 text-center text-[18px] text-white" style={{ fontVariant: ['tabular-nums'] }}>
+									<Text className="font-display-bold w-14 text-center text-[18px] text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
 										{live.length ? `${f.homeScore ?? 0}–${f.awayScore ?? 0}` : format(f.kickoff, 'H:mm')}
 									</Text>
 									<Image source={{ uri: f.away.crest }} style={{ width: 26, height: 26 }} contentFit="contain" />
 								</View>
 								<View className="flex-1">
-									<Text className="text-[13px] text-white/60">{live.length ? (f.minute ? `${f.minute}'` : 'Live') : format(f.kickoff, 'EEE d MMM')}</Text>
-									<Text className="font-body-semibold text-[14px] text-white" style={{ fontVariant: ['tabular-nums'] }}>
+									<Text className="text-[13px] text-muted-foreground">{live.length ? (f.minute ? `${f.minute}'` : 'Live') : format(f.kickoff, 'EEE d MMM')}</Text>
+									<Text className="font-body-semibold text-[14px] text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
 										{p ? `Your pick ${p.home}–${p.away}` : 'No pick'}
 									</Text>
 								</View>
@@ -206,7 +208,7 @@ function LiveHero({ fixtures, pick }: HeroProps) {
 					})}
 				</GlassBox>
 			) : (
-				<Text className="text-[15px] text-white/70">No more matches this gameweek.</Text>
+				<Text className="text-[15px] text-muted-foreground">No more matches this gameweek.</Text>
 			)}
 		</View>
 	);

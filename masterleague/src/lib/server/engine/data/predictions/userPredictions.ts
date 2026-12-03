@@ -1,6 +1,6 @@
 import { db, member, session } from '$lib/server/db';
 import { teams, predictions, fixtures, type Fixture } from '$lib/server/db/schema';
-import { inArray, eq, and, aliasedTable, sql } from 'drizzle-orm';
+import { inArray, eq, and, aliasedTable } from 'drizzle-orm';
 import { getFixturesByWeek } from '../fixtures';
 import { CURRENT_SEASON } from '$lib/server/config/season';
 import { randomUUID } from 'crypto';
@@ -113,7 +113,8 @@ export async function getFixturesWithPredictions(
 	userId: string,
 	week: number,
 	currentWeek: number,
-	organizationId?: string
+	// Unused: a player has one pick per match, whichever league it was made in. Kept so callers don't change.
+	_organizationId?: string
 ) {
 	const cacheKey = `week-${week}-${userId}`;
 	const now = Date.now();
@@ -137,12 +138,6 @@ export async function getFixturesWithPredictions(
 		}
 	}
 
-	// Get active organization if not provided
-	let userOrganizationId = organizationId;
-	if (!userOrganizationId) {
-		userOrganizationId = (await getUserActiveOrganization(userId)) || undefined;
-	}
-
 	// Create aliases for home and away teams to join them in one query
 	const homeTeam = aliasedTable(teams, 'home_team');
 	const awayTeam = aliasedTable(teams, 'away_team');
@@ -158,11 +153,8 @@ export async function getFixturesWithPredictions(
 		.from(fixtures)
 		.leftJoin(
 			predictions,
-			and(
-				eq(predictions.fixtureId, fixtures.id),
-				eq(predictions.userId, userId),
-				userOrganizationId ? eq(predictions.organizationId, userOrganizationId) : sql`1 = 0` // If no org, don't match any predictions
-			)
+			// One pick per player per match (predictions_user_fixture_unique), counted in all their leagues.
+			and(eq(predictions.fixtureId, fixtures.id), eq(predictions.userId, userId))
 		)
 		.leftJoin(homeTeam, eq(fixtures.homeTeamId, homeTeam.id))
 		.leftJoin(awayTeam, eq(fixtures.awayTeamId, awayTeam.id))
@@ -310,17 +302,12 @@ export async function submitPrediction(
 	// Create lookup map for quick access
 	const fixturesMap = new Map(fixturesData.map((f) => [f.id, f]));
 
-	// Get existing predictions to know which to update vs insert
+	// Get existing predictions to know which to update vs insert. By player and match only: there's
+	// one pick per match whichever league was active when it was made, and it counts in all of them.
 	const existingPredictions = await db
 		.select()
 		.from(predictions)
-		.where(
-			and(
-				eq(predictions.userId, userId),
-				inArray(predictions.fixtureId, fixtureIds),
-				eq(predictions.organizationId, userOrganizationId)
-			)
-		);
+		.where(and(eq(predictions.userId, userId), inArray(predictions.fixtureId, fixtureIds)));
 
 	const existingPredictionsMap = new Map(existingPredictions.map((p) => [p.fixtureId, p]));
 
@@ -385,19 +372,9 @@ export async function submitPrediction(
 export async function getUserPredictionsByWeek(
 	userId: string,
 	week: number,
-	organizationId?: string
+	// Unused: one pick per match, whichever league it was made in. Kept so callers don't change.
+	_organizationId?: string
 ): Promise<UserPrediction[]> {
-	// Get the user's active organization if not provided
-	let userOrganizationId = organizationId;
-
-	if (!userOrganizationId) {
-		const activeOrgId = await getUserActiveOrganization(userId);
-		userOrganizationId = activeOrgId || undefined;
-	}
-
-	if (!userOrganizationId) {
-		return []; // Return empty array if no organization found
-	}
 	// Get fixture IDs for the specified week
 	const weekFixtures = await db
 		.select({ id: fixtures.id })
@@ -422,13 +399,7 @@ export async function getUserPredictionsByWeek(
 			createdAt: predictions.createdAt
 		})
 		.from(predictions)
-		.where(
-			and(
-				eq(predictions.userId, userId),
-				inArray(predictions.fixtureId, fixtureIds),
-				eq(predictions.organizationId, userOrganizationId)
-			)
-		);
+		.where(and(eq(predictions.userId, userId), inArray(predictions.fixtureId, fixtureIds)));
 
 	return userPredictions;
 }

@@ -14,6 +14,7 @@ jest.mock('uniwind', () => ({
 	useUniwind: () => ({ theme: 'dark', hasAdaptiveThemes: false }),
 	withUniwind: (Component: unknown) => Component,
 	Uniwind: { setTheme: jest.fn(), currentTheme: 'dark' },
+	ScopedTheme: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 // Skia draws on the GPU. Every component becomes an empty View; shaders compile to a stub.

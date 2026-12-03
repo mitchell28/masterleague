@@ -1,6 +1,6 @@
 import { db } from '$lib/server/db';
 import { leagueTable, fixtures, predictions } from '$lib/server/db/schema';
-import { organization, user as authUser } from '$lib/server/db/auth/auth-schema';
+import { member, organization, user as authUser } from '$lib/server/db/auth/auth-schema';
 import { eq, and, sum, count, sql, max } from 'drizzle-orm';
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -45,9 +45,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			weekPoints: sum(predictions.points).mapWith(Number)
 		})
 		.from(predictions)
+		// A pick counts in every league its player is in, whichever league it was made in.
+		.innerJoin(member, and(eq(member.userId, predictions.userId), eq(member.organizationId, org.id)))
 		.innerJoin(fixtures, eq(predictions.fixtureId, fixtures.id))
 		.innerJoin(authUser, eq(predictions.userId, authUser.id))
-		.where(and(eq(predictions.organizationId, org.id), eq(fixtures.season, season)))
+		.where(eq(fixtures.season, season))
 		.groupBy(predictions.userId, authUser.name, fixtures.weekId)
 		.orderBy(sql`SUM(${predictions.points}) DESC`)
 		.limit(1);

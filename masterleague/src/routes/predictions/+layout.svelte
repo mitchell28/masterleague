@@ -19,6 +19,7 @@
 	let showOffSeason = $derived(
 		seasonState === 'post-season' || (seasonState === 'pre-season' && !currentSeasonFixturesReady)
 	);
+	let isHistory = $derived(page.route.id === '/predictions/history');
 	let isPreSeasonOpen = $derived(seasonState === 'pre-season' && currentSeasonFixturesReady);
 	let displaySeason = $derived((currentSeason ?? '').replace('-', '/'));
 	let kickoffDateLabel = $derived(
@@ -174,8 +175,11 @@
 	let canNavigateNext = $derived(weeks?.includes(week + 1) ?? false);
 </script>
 
+<!-- History has its own header: no week picker, swiping or week container around it -->
+{#if isHistory}
+	{@render children()}
 <!-- Off-season screen replaces all predictions content -->
-{#if showOffSeason}
+{:else if showOffSeason}
 	<OffSeason
 		{currentSeason}
 		{previousSeason}

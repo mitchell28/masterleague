@@ -90,7 +90,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.where(
 					and(
 						eq(predictions.userId, userId),
-						eq(predictions.organizationId, userMember.organizationId),
 						inArray(predictions.fixtureId, fixtureIds)
 					)
 				)
@@ -199,7 +198,6 @@ export const actions: Actions = {
 					.where(
 						and(
 							eq(predictions.userId, userId),
-							eq(predictions.organizationId, userMember.organizationId),
 							inArray(predictions.fixtureId, fixtureIds)
 						)
 					)

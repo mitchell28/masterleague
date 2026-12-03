@@ -2,7 +2,8 @@
  * Onboarding step 2: deadline reminders, primed before the system prompt. A live lock screen (date
  * and time) and the reminder you'd actually get dropping in from the top: your own pick and the
  * real time left before it locks. The button says what happens, never "Allow" (App Store guideline
- * 5.1.1(iv)); "Not now" skips the system prompt entirely. Then the paywall.
+ * 5.1.1(iv)); "Not now" skips the system prompt entirely. Then the paywall if you're starting a
+ * league, otherwise the 'You're in' finale.
  */
 import { format } from 'date-fns';
 import { Image } from 'expo-image';
@@ -60,7 +61,9 @@ export function RemindersStep() {
 		(pick ? `Your pick is ${pick.home}–${pick.away}. ` : '') +
 		(left > 0 ? `${left} ${pick ? 'other ' : ''}${left === 1 ? 'match still needs' : 'matches still need'} a score.` : 'Every match is called.');
 
-	const toPaywall = () => router.push('/paywall');
+	// Only someone starting a league sees the paywall; everyone else goes straight to 'You're in'.
+	const leagueChoice = useAppStore((s) => s.answers.leagueChoice);
+	const toNext = () => router.push(leagueChoice === 'start' ? '/paywall' : '/ready');
 
 	return (
 		<OnboardingShell
@@ -74,12 +77,12 @@ export function RemindersStep() {
 				} catch {
 					setAnswer('notifications', 'denied');
 				}
-				toPaywall();
+				toNext();
 			}}
 			secondaryLabel="Not now"
 			onSecondary={() => {
 				setAnswer('notifications', 'skipped');
-				toPaywall();
+				toNext();
 			}}
 		>
 			<View className="items-center">

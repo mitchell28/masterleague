@@ -61,7 +61,7 @@ export function OnboardingShell({ lines, helper, children, primaryLabel, onPrima
 					{children}
 				</Animated.View>
 
-				<View className="gap-1 px-6 pt-4 pb-2">
+				<View className="gap-4 px-6 pt-4 pb-2">
 					<NativeButton scheme="dark" label={primaryLabel} onPress={onPrimary} disabled={primaryDisabled} />
 					{secondaryLabel && onSecondary ? <NativeButton scheme="dark" variant="link" label={secondaryLabel} onPress={onSecondary} /> : null}
 				</View>

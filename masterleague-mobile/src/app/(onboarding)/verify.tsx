@@ -20,6 +20,7 @@ import { Backdrop } from '@/components/shaders/backdrop';
 import { Text } from '@/components/ui/text';
 import { LOGO_SIZE } from '@/constants/onboarding';
 import { authClient, authErrorMessage } from '@/lib/auth-client';
+import { carryOverFirstRun } from '@/lib/first-run';
 import { haptics } from '@/lib/haptics';
 import { riseIn } from '@/lib/motion';
 import { pendingAccount } from '@/lib/pending-account';
@@ -30,7 +31,7 @@ const CODE_LENGTH = 6;
 const RESEND_WAIT = 30;
 
 export default function VerifyScreen() {
-	const { email = '' } = useLocalSearchParams<{ email: string }>();
+	const { email = '', fresh } = useLocalSearchParams<{ email: string; fresh?: string }>();
 	const completeOnboarding = useAppStore((s) => s.completeOnboarding);
 	const [code, setCode] = useState('');
 	const [error, setError] = useState<string | null>(null);
@@ -71,6 +72,8 @@ export default function VerifyScreen() {
 		}
 
 		const signedIn = await authClient.signIn.email({ email: held.email, password: held.password, rememberMe: true });
+		// The pick called and the invite chosen before there was an account.
+		if (!signedIn.error) await carryOverFirstRun();
 		setBusy(false);
 		if (signedIn.error) {
 			haptics.warning();
@@ -79,9 +82,9 @@ export default function VerifyScreen() {
 			return;
 		}
 		haptics.success();
-		// Returning players skip setup (the root guard opens Home). New ones make their first pick next:
+		// Returning players skip setup (the root guard opens Home). New ones carry on with setup:
 		// clearing the stack drops the account screens, and the welcome screen, now signed in,
-		// redirects to the first-pick step, so Back can't lead to a sign-up form while signed in.
+		// redirects to the next step, so Back can't lead to a sign-up form while signed in.
 		if (held.returning) completeOnboarding();
 		else router.dismissAll();
 	};
@@ -118,7 +121,7 @@ export default function VerifyScreen() {
 			<StatusBar style="light" />
 			<Backdrop />
 			<SafeAreaView className="flex-1" edges={['top', 'bottom']}>
-				<View className="h-16 flex-row items-center justify-center px-6">
+				<View className="h-14 flex-row items-center justify-center px-6">
 					<View className="absolute left-6">
 						<NativeIconButton
 							systemImage="chevron.left"
@@ -128,7 +131,12 @@ export default function VerifyScreen() {
 							fallbackIcon={<ChevronLeft size={22} color="#FFFFFF" />}
 						/>
 					</View>
-					<Image source={require('@/assets/brand/masterleague.svg')} style={LOGO_SIZE} contentFit="contain" accessibilityLabel="Master League" />
+					{/* A new sign-up sees the onboarding progress bar here (drawn by the layout) instead of the logo. */}
+					{fresh === '1' ? (
+						<View style={LOGO_SIZE} />
+					) : (
+						<Image source={require('@/assets/brand/masterleague.svg')} style={LOGO_SIZE} contentFit="contain" accessibilityLabel="Master League" />
+					)}
 				</View>
 
 				<KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

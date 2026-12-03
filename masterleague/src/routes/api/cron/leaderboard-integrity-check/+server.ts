@@ -1,9 +1,10 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db/index.js';
 import { predictions, leagueTable, fixtures } from '$lib/server/db/schema.js';
-import { organization } from '$lib/server/db/auth/auth-schema.js';
+import { member, organization } from '$lib/server/db/auth/auth-schema.js';
 import { eq, and, sum, sql } from 'drizzle-orm';
 import { recalculateLeaderboard } from '$lib/server/engine/analytics/leaderboard.js';
+import { leagueMemberIds, refreshLeagueRows } from '$lib/server/engine/data/league-rows.js';
 import { CURRENT_SEASON } from '$lib/server/config/season';
 import type { RequestHandler } from './$types.js';
 
@@ -55,10 +56,11 @@ export const POST: RequestHandler = async ({ request }) => {
 					totalPoints: sum(predictions.points)
 				})
 				.from(predictions)
+				// A pick counts in every league its player is in, whichever league it was made in.
+				.innerJoin(member, and(eq(member.userId, predictions.userId), eq(member.organizationId, org.id)))
 				.innerJoin(fixtures, eq(predictions.fixtureId, fixtures.id))
 				.where(
 					and(
-						eq(predictions.organizationId, org.id),
 						eq(fixtures.season, CURRENT_SEASON),
 						eq(fixtures.status, 'FINISHED')
 					)
@@ -121,6 +123,8 @@ export const POST: RequestHandler = async ({ request }) => {
 
 			for (const orgId of orgsToFix) {
 				try {
+					// Rebuild the rows from the picks, then refresh the cached leaderboard from them.
+					await refreshLeagueRows(await leagueMemberIds([orgId]), CURRENT_SEASON);
 					await recalculateLeaderboard(orgId, CURRENT_SEASON, true); // Force recalculation
 					fixedCount++;
 					console.log(`✅ Recalculated leaderboard for org ${orgId}`);

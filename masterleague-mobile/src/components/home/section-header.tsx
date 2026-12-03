@@ -10,11 +10,13 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepea
 import { Text } from '@/components/ui/text';
 import { haptics } from '@/lib/haptics';
 import { EASE } from '@/lib/motion';
+import { useInk } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
 type Props = { title: string; detail?: string; live?: boolean; onSeeAll?: () => void; seeAllLabel?: string };
 
 export function SectionHeader({ title, detail, live = false, onSeeAll, seeAllLabel = 'See all' }: Props) {
+	const c = useInk();
 	return (
 		<View className="min-h-8 flex-row items-center justify-between px-1">
 			<View className="flex-row items-center gap-2" accessibilityRole="header">
@@ -33,7 +35,7 @@ export function SectionHeader({ title, detail, live = false, onSeeAll, seeAllLab
 					className="flex-row items-center gap-0.5 active:opacity-60"
 				>
 					<Text className="font-body-medium text-muted-foreground text-[15px]">{seeAllLabel}</Text>
-					<ChevronRight size={16} color="rgba(255,255,255,0.7)" strokeWidth={2.5} />
+					<ChevronRight size={16} color={c.soft} strokeWidth={2.5} />
 				</Pressable>
 			) : null}
 		</View>

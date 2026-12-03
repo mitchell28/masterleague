@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { enhance } from '$app/forms';
-	import { page } from '$app/state';
-	import { Check, AlertTriangle, RefreshCw } from '@lucide/svelte';
+	import { RefreshCw } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import type { Team, Prediction } from '$lib/server/db/schema';
 	import type { Fixture as BaseFixture } from '$lib/server/db/schema';
 	import PredictionCardV2 from '../components/PredictionCardV2.svelte';
 	import { usePredictions } from '../hooks/usePredictions.svelte.js';
+	import { useAutosave } from '../hooks/useAutosave.svelte.js';
 
 	// Extended Fixture type with canPredict property
 	type Fixture = BaseFixture & {
@@ -51,11 +50,62 @@
 		derived: predictionsInfo,
 		updatePrediction,
 		updateComponentData: updatePredictionsData,
-		handleSubmit,
 		isPredictionInvalid,
-		canSubmitForm,
 		manualRefresh
 	} = usePredictions(initialData, initialForm);
+
+	// Predictions save as they change; there is no Save button
+	const autosave = useAutosave({
+		values: () => predictionsState.predictionValues,
+		week: () => predictionsInfo.weekParam,
+		initiallySaved: () => Object.keys(initialData.predictions ?? {}),
+		restore: (fixtureId, value) => {
+			const fixture = predictionsState.fixtures.find((f) => f.id === fixtureId);
+			const current = predictionsState.predictionValues[fixtureId];
+			if (!fixture?.canPredict || !current) return false;
+			// Already on the server: nothing to put back
+			if (
+				current.home === value.home &&
+				current.away === value.away &&
+				predictionsInfo.predictions?.[fixtureId]
+			) {
+				return false;
+			}
+			updatePrediction(fixtureId, value.home, value.away);
+			return true;
+		},
+		onError: (message) => toast.error(message, { duration: 5000 })
+	});
+
+	function changePrediction(fixtureId: string, home: number, away: number) {
+		const current = predictionsState.predictionValues[fixtureId];
+		// The card reports its value even when nothing changed; only save real changes or first picks
+		if (current && current.home === home && current.away === away && autosave.isSaved(fixtureId)) {
+			return;
+		}
+		updatePrediction(fixtureId, home, away);
+		autosave.queue(fixtureId);
+	}
+
+	// A new week starts with a clean save state
+	let savedForWeek = untrack(() => data.week);
+	$effect(() => {
+		const latest = data;
+		if (latest.week !== savedForWeek) {
+			savedForWeek = latest.week;
+			untrack(() => {
+				// Load the new week's matches first so unsaved picks can be put back on them
+				updatePredictionsData(latest);
+				autosave.reset(Object.keys(latest.predictions ?? {}));
+			});
+		}
+	});
+
+	let unpickedCount = $derived(
+		predictionsState.fixtures.filter(
+			(f) => f.canPredict && !autosave.isSaved(f.id) && !autosave.isPending(f.id)
+		).length
+	);
 
 	// Sync state whenever the server sends new data (week change, polling invalidate, navigation)
 	// so fixture scores and statuses never stay frozen at their first-load values
@@ -65,33 +115,12 @@
 		untrack(() => updatePredictionsData(latestData));
 	});
 
-	// Effect to show toast notifications for form results
-	$effect(() => {
-		if (form?.success) {
-			toast.success('Predictions saved successfully!', {
-				duration: 3000
-			});
-		} else if (form && !form.success && form.message) {
-			toast.error(form.message, {
-				duration: 4000
-			});
-		}
-	});
 
 	// Effect to show toast for rate limiting
 	$effect(() => {
 		if (form?.rateLimited) {
 			toast.warning('Football API rate limit reached. Using cached data.', {
 				duration: 5000
-			});
-		}
-	});
-
-	// Effect to handle success/error states from predictions hook
-	$effect(() => {
-		if (predictionsState.showSuccess) {
-			toast.success('Predictions saved successfully!', {
-				duration: 3000
 			});
 		}
 	});
@@ -222,51 +251,68 @@
 {:else}
 	<!-- Main predictions form -->
 	<div class="my-8 w-full">
-		<form method="POST" action="?/submitPredictions" use:enhance={handleSubmit} class="space-y-6">
-			<input type="hidden" name="week" value={predictionsInfo.weekParam} />
+		<div class="space-y-6">
+			{#if !predictionsInfo.isPastWeek && predictionsState.fixtures.some((f) => f.canPredict)}
+				<div
+					class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300"
+					aria-live="polite"
+				>
+					<p>
+						{#if autosave.status === 'saving'}
+							Saving…
+						{:else if autosave.status === 'error'}
+							<span class="text-red-400">Couldn't save. Change a score to try again.</span>
+						{:else if autosave.status === 'saved'}
+							<span class="text-accent">All changes saved</span>
+						{:else}
+							Scores save as soon as you change them.
+						{/if}
+					</p>
+					{#if unpickedCount > 0}
+						<p class="text-slate-400">
+							{unpickedCount} {unpickedCount === 1 ? 'match' : 'matches'} not picked yet
+						</p>
+					{/if}
+				</div>
+			{/if}
 
 			<!-- Grid to display match predictions - with optimized keyed each -->
 			<div class="grid grid-cols-1 items-center justify-center gap-8 lg:grid-cols-2">
 				{#each predictionsState.fixtures as fixture (fixture.id)}
+					{@const unpicked =
+						fixture.canPredict &&
+						!predictionsInfo.isPastWeek &&
+						!autosave.isSaved(fixture.id) &&
+						!autosave.isPending(fixture.id)}
+					<div class="flex h-full flex-col gap-2">
 					<PredictionCardV2
 						{fixture}
 						homeTeam={predictionsInfo.teams[fixture.homeTeamId]}
 						awayTeam={predictionsInfo.teams[fixture.awayTeamId]}
 						prediction={predictionsState.predictionValues[fixture.id] ?? undefined}
 						isInvalid={isPredictionInvalid(fixture.id)}
-						onUpdate={(home, away) => updatePrediction(fixture.id, home, away)}
+						onUpdate={(home, away) => changePrediction(fixture.id, home, away)}
 						readOnly={!fixture.canPredict}
 						isPastWeek={predictionsInfo.isPastWeek}
 					/>
-
-					<!-- Hidden input fields to ensure data is submitted (only for predictable fixtures) -->
-					{#if fixture.canPredict && predictionsState.predictionValues[fixture.id] !== null}
-						<input
-							type="hidden"
-							name="prediction-{fixture.id}-home"
-							value={predictionsState.predictionValues[fixture.id]?.home || 0}
-						/>
-						<input
-							type="hidden"
-							name="prediction-{fixture.id}-away"
-							value={predictionsState.predictionValues[fixture.id]?.away || 0}
-						/>
+					{#if unpicked}
+						{@const value = predictionsState.predictionValues[fixture.id]}
+						<div class="flex items-center justify-between gap-3 px-1 text-sm text-slate-400">
+							<span>Not picked yet</span>
+							<button
+								type="button"
+								class="text-accent font-semibold hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+								onclick={() => changePrediction(fixture.id, value?.home ?? 0, value?.away ?? 0)}
+							>
+								Keep {value?.home ?? 0}–{value?.away ?? 0}
+							</button>
+						</div>
 					{/if}
+					</div>
 				{/each}
 			</div>
 
-			<!-- Submit button - only shown for current or future weeks -->
-			{#if !predictionsInfo.isPastWeek}
-				<div class="mt-8 flex justify-end">
-					<button
-						type="submit"
-						class="bg-accent hover:bg-accent/80 font-display px-8 py-3 font-medium text-black disabled:cursor-not-allowed disabled:opacity-50"
-						disabled={predictionsState.submitting || !canSubmitForm()}
-					>
-						{predictionsState.submitting ? 'SAVING...' : 'SAVE PREDICTIONS'}
-					</button>
-				</div>
-			{:else}
+			{#if predictionsInfo.isPastWeek}
 				<div class="relative mt-8">
 					<div
 						class="relative h-[60px] w-full overflow-hidden border-b-2 border-slate-400 bg-slate-800/30"
@@ -285,6 +331,6 @@
 					</div>
 				</div>
 			{/if}
-		</form>
+		</div>
 	</div>
 {/if}

@@ -5,28 +5,78 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
-import type { AppCrowd, AppFixture, AppGameweek, AppLeagueTable, AppMe, SavePredictionsBody } from '@/lib/api-types';
+import type { AppCrowd, AppFirstPick, AppFixture, AppGameweek, AppHallOfFame, AppInvite, AppLeagueTable, AppMe, LeagueView, SavePredictionsBody } from '@/lib/api-types';
 import type { Prediction } from '@/lib/fixtures';
 
 export const keys = {
 	me: ['me'] as const,
 	/** `null` is "the current gameweek", which the server works out. */
 	gameweek: (week: number | null) => ['gameweek', week] as const,
-	league: (id: string) => ['league', id] as const,
+	league: (id: string, view: LeagueView) => ['league', id, view] as const,
 	crowd: (fixtureId: string) => ['crowd', fixtureId] as const,
+	firstPick: ['first-pick'] as const,
+	guestCrowd: (fixtureId: string, home: number, away: number) => ['guest-crowd', fixtureId, home, away] as const,
+	invite: (id: string) => ['invite', id] as const,
+	hallOfFame: ['hall-of-fame'] as const,
 };
+
+/** Before sign-up: the open match that locks soonest, for the welcome screen's first pick. */
+export function useFirstPick() {
+	return useQuery({ queryKey: keys.firstPick, queryFn: () => api<AppFirstPick>('/api/app/first-pick') });
+}
+
+/** Before sign-up: how everyone called a match, counting the guest's held (unsaved) pick. */
+export function useGuestCrowd(fixtureId: string | null, pick: Prediction | null) {
+	return useQuery({
+		queryKey: keys.guestCrowd(fixtureId ?? '', pick?.home ?? 0, pick?.away ?? 0),
+		queryFn: () => api<AppCrowd>(`/api/app/fixtures/${encodeURIComponent(fixtureId ?? '')}/crowd?home=${pick?.home}&away=${pick?.away}`),
+		enabled: !!fixtureId && !!pick,
+	});
+}
+
+/** A league invite by its id (the token in masterleague.app/join/<id>); public, so it works before sign-up. */
+export function useInvite(id: string | null) {
+	return useQuery({
+		queryKey: keys.invite(id ?? ''),
+		queryFn: () => api<AppInvite>(`/api/app/invites/${encodeURIComponent(id ?? '')}`),
+		enabled: !!id,
+		retry: false,
+	});
+}
+
+/** Joins the invite's league. Needs the account the invite was sent to. */
+export function acceptInvite(id: string) {
+	return api<{ leagueId: string }>(`/api/app/invites/${encodeURIComponent(id)}/accept`, { method: 'POST' });
+}
+
+/**
+ * The invite id from whatever the player pasted: a masterleague.app/join/<id> link, an app link
+ * (masterleague://join/<id>), the website's emailed accept link, or the bare id. Null if it isn't one.
+ */
+export function inviteIdFrom(text: string): string | null {
+	const value = text.trim();
+	const fromLink = value.match(/(?:join|accept-invitation)\/([A-Za-z0-9_-]{8,})/);
+	if (fromLink) return fromLink[1]!;
+	return /^[A-Za-z0-9_-]{8,}$/.test(value) ? value : null;
+}
+
+/** The roll of champions. It changes once a season, so it's kept for a day. */
+export function useHallOfFame() {
+	return useQuery({ queryKey: keys.hallOfFame, queryFn: () => api<AppHallOfFame>('/api/app/hall-of-fame'), staleTime: 24 * 60 * 60 * 1000 });
+}
 
 export function useMe() {
 	return useQuery({ queryKey: keys.me, queryFn: () => api<AppMe>('/api/app/me') });
 }
 
-const leagueQuery = (id: string) => ({
-	queryKey: keys.league(id),
-	queryFn: () => api<AppLeagueTable>(`/api/app/leagues/${encodeURIComponent(id)}`),
+const leagueQuery = (id: string, view: LeagueView = 'season') => ({
+	queryKey: keys.league(id, view),
+	queryFn: () => api<AppLeagueTable>(`/api/app/leagues/${encodeURIComponent(id)}?view=${view}`),
 });
 
-export function useLeague(id: string, enabled = true) {
-	return useQuery({ ...leagueQuery(id), enabled: enabled && id.length > 0 });
+/** A league's table, by the season or by the latest gameweek. The last view stays on screen while the next loads. */
+export function useLeague(id: string, view: LeagueView = 'season', enabled = true) {
+	return useQuery({ ...leagueQuery(id, view), enabled: enabled && id.length > 0, placeholderData: (previous) => (previous?.id === id ? previous : undefined) });
 }
 
 /** Loads league tables ahead of a tap, so opening one is instant (and works offline later). */

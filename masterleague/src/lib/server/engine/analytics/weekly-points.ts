@@ -6,6 +6,7 @@
  */
 
 import { db } from '$lib/server/db';
+import { member } from '$lib/server/db/auth/auth-schema';
 import { predictions, fixtures } from '$lib/server/db/schema';
 import { eq, and, sum, sql, asc } from 'drizzle-orm';
 import { CURRENT_SEASON } from '$lib/server/config/season';
@@ -65,10 +66,11 @@ export async function getWeeklyPointsByOrganization(
 			totalPredictions: sql<number>`COUNT(*)`
 		})
 		.from(predictions)
+		// A pick counts in every league its player is in, whichever league it was made in.
+		.innerJoin(member, and(eq(member.userId, predictions.userId), eq(member.organizationId, organizationId)))
 		.innerJoin(fixtures, eq(predictions.fixtureId, fixtures.id))
 		.where(
 			and(
-				eq(predictions.organizationId, organizationId),
 				eq(fixtures.season, season),
 				eq(fixtures.status, 'FINISHED')
 			)

@@ -1,6 +1,6 @@
 /**
  * Answers of the backend's `/api/app/*` routes. A copy of the server's types in
- * `masterleague/src/lib/server/app-api/{gameweek,me}.ts`: change both together.
+ * `masterleague/src/lib/server/app-api/{gameweek,me,hall-of-fame}.ts`: change both together.
  */
 
 export type AppTeam = { id: string; name: string; shortName: string; logo: string | null };
@@ -52,16 +52,28 @@ export type AppStanding = {
 	position: number;
 	userId: string;
 	name: string;
+	/** Season points, or the gameweek's in the week view. */
 	points: number;
+	/** Exact scores, over the same span as `points`. */
 	exact: number;
+	/** Points from the latest scored gameweek (0 if they didn't play it). */
+	week: number;
+	/** Places gained (+) or lost (−) in the latest gameweek; always 0 in the week view. */
+	move: number;
 	isMe: boolean;
 };
 
+export type LeagueView = 'season' | 'week';
+
+/** `GET /api/app/leagues/[id]?view=` (server: `app-api/league.ts`). */
 export type AppLeagueTable = {
 	id: string;
 	name: string;
 	isMain: boolean;
 	players: number;
+	view: LeagueView;
+	/** The latest gameweek with a finished match, which `week` and `move` describe; null before any. */
+	gameweek: number | null;
 	standings: AppStanding[];
 	/** The player's own row when it's below the rows shown. */
 	me: AppStanding | null;
@@ -81,3 +93,41 @@ export type AppCrowd = {
 
 /** `PUT /api/app/predictions` */
 export type SavePredictionsBody = { predictions: { fixtureId: string; home: number; away: number }[] };
+
+/** GET /api/app/first-pick: the match a new player calls on the welcome screen, before signing up. */
+export type AppFirstPick = { fixture: AppFixture | null };
+
+/** GET /api/app/invites/[id]: a league invite, shown before the player has an account. */
+export type AppInvite = {
+	id: string;
+	/** The invite only works for an account with this email. */
+	email: string;
+	league: { id: string; name: string; players: number };
+	inviter: string | null;
+	expiresAt: string;
+};
+
+/** GET /api/app/hall-of-fame */
+export type AppChampionSeason = {
+	/** The season's end year: 2026 is 2025/26. */
+	year: number;
+	/** "2025/26" */
+	season: string;
+	/** As on the roll, in capitals: "BOB" */
+	name: string;
+	/** Which title this was for them: 1 for their first. */
+	nth: number;
+};
+
+export type AppLegend = { name: string; wins: number; rank: number; seasons: string[] };
+
+export type AppHallOfFame = {
+	/** Newest first; the first is the reigning champion. */
+	seasons: AppChampionSeason[];
+	/** Ranked by titles, ties broken by the most recent title. */
+	legends: AppLegend[];
+	/** The longest run of back-to-back titles. */
+	streak: { name: string; length: number; from: string; to: string };
+	/** "2003/04" */
+	firstSeason: string;
+};

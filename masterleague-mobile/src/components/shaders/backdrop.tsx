@@ -3,8 +3,10 @@
  * user's banking reference in Master League green:
  *  - a soft beam of misty light coming in at an angle from the upper left, with crisp but faint
  *    god-ray shafts inside it that fade along their length and catch the mist, drifting slowly
- *  - a luminous green band behind the headline (where the reference has violet)
- *  - deep green into black at the bottom, visible film grain and a crisp grid low down
+ *  - deep green into black, with a tall, soft green wash evenly lifting the lower half
+ *  - visible film grain and a crisp grid low down
+ * Light mode is the same pitch by day, built from the same light: a mint sky into near-white, a
+ * warm sunbeam with bright rays, mint mist, a green-tinted grid and edges, and a mint wash.
  * Motion is slow and subtle; it freezes under Reduce Motion.
  */
 import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
@@ -15,6 +17,9 @@ import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue } f
 const source = Skia.RuntimeEffect.Make(`
 uniform float2 iResolution;
 uniform float iTime;
+uniform float uLight;
+uniform float uGold;
+uniform float uNavy;
 
 // Precision-safe hash (no large sin arguments), so grain stays random across the whole screen.
 float hash(float2 p) {
@@ -42,12 +47,7 @@ half4 main(float2 fragCoord) {
 	float time = iTime;
 	float2 p = float2(uv.x * aspect, uv.y);
 
-	// Base: deep green at the top, darker through the middle, black at the bottom.
-	float3 top = float3(0.12, 0.36, 0.29);
-	float3 mid = float3(0.035, 0.13, 0.105);
-	float3 low = float3(0.002, 0.008, 0.008);
-	float3 col = mix(top, mid, smoothstep(0.0, 0.6, uv.y));
-	col = mix(col, low, smoothstep(0.66, 1.0, uv.y));
+	// ---- The light, shared by both modes ----
 
 	// Mist: slow low-frequency noise that the light catches.
 	float mist = fbm(p * float2(1.4, 1.2) + float2(time * 0.018, -time * 0.012));
@@ -64,9 +64,8 @@ half4 main(float2 fragCoord) {
 	float width = 0.24 + 0.5 * along;
 	float beam = exp(-pow(across / width, 2.0) * 2.0) * smoothstep(-0.05, 0.12, along) * (1.0 - smoothstep(0.25, 0.95, along));
 	beam *= (0.82 + 0.18 * sin(time * 0.33)) * (0.6 + 0.8 * mist);
-	col = screen(col, float3(0.62, 1.0, 0.86) * beam * 0.6);
 
-	// Angled shafts within it: crisp edges, but faint, faded along their length and lit by the mist.
+	// Angled shafts within it: crisp edges, faded along their length and lit by the mist.
 	float fanned = across / (0.55 + along * 0.55);
 	float s1 = smoothstep(0.45, 0.65, noise(float2(fanned * 11.0 + time * 0.03, 0.5)));
 	float s2 = smoothstep(0.52, 0.68, noise(float2(fanned * 23.0 - time * 0.022, 4.1)));
@@ -75,36 +74,88 @@ half4 main(float2 fragCoord) {
 	shafts *= smoothstep(0.0, 0.18, along) * (1.0 - smoothstep(0.3, 1.0, along));
 	shafts *= exp(-pow(across / (width * 1.6), 2.0));
 	shafts *= 0.35 + 0.9 * mist;
-	col += float3(0.55, 0.95, 0.80) * shafts * 0.045;
-
-	// Luminous band behind the headline, drifting slightly.
-	float bandY = 0.70 + 0.012 * sin(time * 0.27);
-	float band = exp(-pow((uv.y - bandY) / 0.095, 2.0)) * (0.75 + 0.25 * sin(uv.x * 3.0 + time * 0.25));
-	col = screen(col, float3(0.04, 0.92, 0.56) * band * 0.65);
 
 	// Crisp one-pixel grid, clearer lower down.
 	float2 cell = abs(fract(fragCoord / 18.0 - 0.5) - 0.5) * 18.0;
-	float line = 1.0 - smoothstep(0.2, 0.55, min(cell.x, cell.y));
-	col += line * 0.06 * smoothstep(0.28, 0.7, uv.y);
+	float line = (1.0 - smoothstep(0.2, 0.55, min(cell.x, cell.y))) * smoothstep(0.28, 0.7, uv.y);
 
-	// Darker green-black around all the edges so the centre content stands out.
+	// Edges, for a vignette that makes the centre read brightest.
 	float2 v = (uv - float2(0.5, 0.42)) * float2(1.25, 0.95);
-	col *= 1.0 - 0.55 * smoothstep(0.32, 0.95, length(v) * 1.35);
+	float edge = smoothstep(0.32, 0.95, length(v) * 1.35);
 
-	// Film grain: per physical pixel, refreshed at a gentle 12 fps, slightly stronger in the light.
+	// Wide wash: a very tall, soft green glow that evenly lifts the lower half, with no visible
+	// stripe. Drawn after the vignette so it stays even from edge to edge; the mist keeps it alive.
+	float washY = 0.68 + 0.012 * sin(time * 0.27);
+	float wash = exp(-pow((uv.y - washY) / 0.24, 2.0)) * (0.85 + 0.3 * mist);
+
+	// Film grain: per physical pixel, refreshed at a gentle 12 fps.
 	float frame = floor(time * 12.0);
 	float grain = hash(floor(fragCoord * 3.0) + frame * float2(17.0, 31.0)) - 0.5;
-	col += grain * (0.065 + 0.02 * beam);
+
+	float3 col;
+	if (uLight > 0.5) {
+		// ---- Day: the same pitch in sunlight ----
+		// Mint sky at the top into near-white, soft mint clouds of mist, a warm white sunbeam that
+		// brightens, bright rays, a green-tinted grid and edges (never grey), and the mint wash.
+		// Gold (the Hall of Fame) swaps the mint for a warm honey light.
+		col = mix(mix(float3(0.70, 0.87, 0.79), float3(0.93, 0.84, 0.62), uGold), mix(float3(0.885, 0.94, 0.915), float3(0.96, 0.93, 0.87), uGold), smoothstep(0.0, 0.6, uv.y));
+		col = mix(col, mix(float3(0.95, 0.965, 0.958), float3(0.97, 0.955, 0.93), uGold), smoothstep(0.66, 1.0, uv.y));
+		col = mix(col, col * mix(float3(0.93, 0.99, 0.96), float3(0.99, 0.96, 0.9), uGold), (mist - 0.45) * 0.6);
+		col = screen(col, float3(1.0, 1.0, 0.94) * beam * 0.75);
+		col += float3(1.0, 1.0, 0.95) * shafts * 0.16;
+		col -= line * mix(float3(0.045, 0.022, 0.035), float3(0.03, 0.035, 0.06), uGold);
+		col = mix(col, col * mix(float3(0.84, 0.93, 0.89), float3(0.94, 0.88, 0.79), uGold), edge * 0.6);
+		col = mix(col, mix(float3(0.60, 0.91, 0.76), float3(0.97, 0.80, 0.48), uGold), clamp(wash * 0.5, 0.0, 1.0));
+		col += grain * 0.03;
+	} else {
+		// ---- Night: deep green at the top, darker through the middle, black at the bottom ----
+		// Gold (the Hall of Fame): deep amber at the top, a honey beam and a gold wash.
+		// Navy (the Hall of Fame, under its gold light): midnight navy into near-black blue.
+		float3 top = mix(mix(float3(0.12, 0.36, 0.29), float3(0.36, 0.25, 0.07), uGold), float3(0.11, 0.15, 0.28), uNavy);
+		float3 mid = mix(mix(float3(0.035, 0.13, 0.105), float3(0.12, 0.08, 0.025), uGold), float3(0.035, 0.05, 0.11), uNavy);
+		float3 low = mix(mix(float3(0.002, 0.008, 0.008), float3(0.008, 0.006, 0.002), uGold), float3(0.004, 0.006, 0.016), uNavy);
+		col = mix(top, mid, smoothstep(0.0, 0.6, uv.y));
+		col = mix(col, low, smoothstep(0.66, 1.0, uv.y));
+		col = screen(col, mix(float3(0.62, 1.0, 0.86), float3(1.0, 0.8, 0.45), uGold) * beam * 0.6);
+		col += mix(float3(0.55, 0.95, 0.80), float3(1.0, 0.85, 0.55), uGold) * shafts * 0.045;
+		col += line * 0.06;
+		col *= 1.0 - 0.55 * edge;
+		col = screen(col, mix(mix(float3(0.04, 0.92, 0.56), float3(0.95, 0.64, 0.1), uGold), float3(0.22, 0.34, 0.8), uNavy) * wash * mix(0.3, 0.2, uNavy));
+		col += grain * (0.065 + 0.02 * beam);
+	}
 
 	return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
 }
 `);
 
+/** The light scene's overall colour, behind the shader and screen transitions. */
+export const LIGHT_BASE = '#E2F0E9';
+
+/** The scene's flat colour behind the shader, per mode and tone. */
+const BASE = {
+	mint: { dark: '#0A2019', light: LIGHT_BASE },
+	gold: { dark: '#1E1606', light: '#F1E8D6' },
+	/** Midnight navy under a gold light; by day it's the gold scene. */
+	navy: { dark: '#0B1122', light: '#F1E8D6' },
+} as const;
+
+export type BackdropTone = keyof typeof BASE;
+
 /**
  * `live` pauses the drift without changing the picture: the main tabs stay mounted behind each
- * other, so each one only animates while it's the visible screen.
+ * other, so each one only animates while it's the visible screen. `light` draws the daytime
+ * version for light mode (onboarding and the paywall always use the dark one). `tone` swaps the
+ * mint light for gold, or for gold light over midnight navy (the Hall of Fame).
  */
-export function Backdrop({ live = true }: { live?: boolean }) {
+export function Backdrop({
+	live = true,
+	light = false,
+	tone = 'mint',
+}: {
+	live?: boolean;
+	light?: boolean;
+	tone?: BackdropTone;
+}) {
 	const reduceMotion = useReducedMotion();
 	const [size, setSize] = useState({ width: 1, height: 1 });
 	// Seconds of drift. Starts mid-drift so the first frame isn't the noise origin.
@@ -119,11 +170,14 @@ export function Backdrop({ live = true }: { live?: boolean }) {
 	const uniforms = useDerivedValue(() => ({
 		iResolution: [size.width, size.height],
 		iTime: time.get(),
+		uLight: light ? 1 : 0,
+		uGold: tone === 'mint' ? 0 : 1,
+		uNavy: tone === 'navy' && !light ? 1 : 0,
 	}));
 
 	return (
 		<View
-			style={[StyleSheet.absoluteFill, { backgroundColor: '#0A2019' }]}
+			style={[StyleSheet.absoluteFill, { backgroundColor: BASE[tone][light ? 'light' : 'dark'] }]}
 			pointerEvents="none"
 			onLayout={(e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
 		>

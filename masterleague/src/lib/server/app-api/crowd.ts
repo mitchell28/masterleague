@@ -46,3 +46,9 @@ export function toCrowd(fixtureId: string, rows: ScoreCount[], myPick: { home: n
 	const [homeWin, draw, awayWin] = percentages(outcome);
 	return { fixtureId, total, homeWin, draw, awayWin, sameAsYou: myPick ? Math.max(0, same - 1) : null };
 }
+
+/** A guest's held pick from the query string: two whole numbers from 0 to 20, or null. */
+export function parseScore(home: string | null, away: string | null): { home: number; away: number } | null {
+	const valid = (v: string | null) => v !== null && /^\d{1,2}$/.test(v) && Number(v) <= 20;
+	return valid(home) && valid(away) ? { home: Number(home), away: Number(away) } : null;
+}

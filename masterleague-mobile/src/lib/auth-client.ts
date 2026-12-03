@@ -19,7 +19,8 @@ import * as SecureStore from 'expo-secure-store';
  */
 function devApiUrl() {
 	const host = Constants.expoConfig?.hostUri?.split(':')[0];
-	return `http://${host || 'localhost'}:5173`;
+	// Vite's default port; EXPO_PUBLIC_API_PORT moves it when another project already has 5173.
+	return `http://${host || 'localhost'}:${process.env.EXPO_PUBLIC_API_PORT || 5173}`;
 }
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? devApiUrl() : 'https://masterleague.app');

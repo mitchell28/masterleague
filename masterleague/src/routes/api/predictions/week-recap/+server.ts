@@ -60,7 +60,6 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		.where(
 			and(
 				eq(predictions.userId, locals.user.id),
-				eq(predictions.organizationId, org.id),
 				eq(fixtures.weekId, weekId),
 				eq(fixtures.season, CURRENT_SEASON)
 			)

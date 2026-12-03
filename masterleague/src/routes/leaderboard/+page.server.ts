@@ -1,5 +1,5 @@
 import { db } from '$lib/server/db';
-import { user as authUser, organization } from '$lib/server/db/auth/auth-schema';
+import { user as authUser, member, organization } from '$lib/server/db/auth/auth-schema';
 import { leagueTable, predictions, fixtures } from '$lib/server/db/schema';
 import { eq, and, sum, sql, desc, asc } from 'drizzle-orm';
 import { redirect } from '@sveltejs/kit';
@@ -7,7 +7,6 @@ import type { PageServerLoad } from './$types';
 import type { MetaTagsProps } from 'svelte-meta-tags';
 import { getLeaderboardWeek, getCurrentWeek } from '$lib/server/engine/data/fixtures';
 import { getLeaderboard } from '$lib/server/engine/analytics/leaderboard.js';
-import { getRankingHistory } from '$lib/server/engine/analytics';
 import { getSeasonState, CURRENT_SEASON, PREVIOUS_SEASON } from '$lib/server/config/season';
 
 // Type for weekly points breakdown
@@ -107,9 +106,7 @@ export const load = (async ({ locals, url, parent }) => {
 
 		// Parallel fetch only what we need
 		const fetchPromises: Promise<any>[] = [
-			getLeaderboard(selectedOrganization.id, displaySeason),
-			// getRankingHistory runs in parallel — no dependency on leaderboard data
-			getRankingHistory(selectedOrganization.id, displaySeason)
+			getLeaderboard(selectedOrganization.id, displaySeason)
 		];
 
 		if (!availableWeeksData) {
@@ -144,10 +141,14 @@ export const load = (async ({ locals, url, parent }) => {
 						totalPredictions: sql<number>`COUNT(*)`
 					})
 					.from(predictions)
+					// A pick counts in every league its player is in, whichever league it was made in.
+					.innerJoin(
+						member,
+						and(eq(member.userId, predictions.userId), eq(member.organizationId, selectedOrganization.id))
+					)
 					.innerJoin(fixtures, eq(predictions.fixtureId, fixtures.id))
 					.where(
 						and(
-							eq(predictions.organizationId, selectedOrganization.id),
 							eq(fixtures.season, displaySeason),
 							eq(fixtures.status, 'FINISHED')
 						)
@@ -158,10 +159,9 @@ export const load = (async ({ locals, url, parent }) => {
 
 		const results = await Promise.all(fetchPromises);
 		const leaderboard = results[0];
-		const { rankingHistory } = results[1];
 
 		// Assign fetched data or use cached
-		let resultIndex = 2;
+		let resultIndex = 1;
 		if (!availableWeeksData) {
 			availableWeeksData = results[resultIndex++];
 			setCache(weeksCacheKey, availableWeeksData, 600000); // 10 min cache for weeks
@@ -303,7 +303,6 @@ export const load = (async ({ locals, url, parent }) => {
 			pageMetaTags,
 			availableWeeks,
 			selectedWeek,
-			rankingHistory,
 			currentUserId: locals.user.id
 		};
 
@@ -326,7 +325,6 @@ export const load = (async ({ locals, url, parent }) => {
 			},
 			availableWeeks: [] as number[],
 			selectedWeek: null as number | null,
-			rankingHistory: [],
 			currentUserId: locals.user.id
 		};
 

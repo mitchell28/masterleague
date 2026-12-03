@@ -79,7 +79,8 @@ describe('sign up (default mode)', () => {
 		expect(signUp).toHaveBeenCalledTimes(1);
 		expect(signUp).toHaveBeenCalledWith({ name: 'Zoë Ñúñez', email: 'player@masterleague.app', password: 'hunter22' });
 		expect(sendOtp).toHaveBeenCalledWith({ email: 'player@masterleague.app', type: 'email-verification' });
-		expect(router.push).toHaveBeenCalledWith({ pathname: '/verify', params: { email: 'player@masterleague.app' } });
+		// `fresh` marks a new sign-up, so the code screen shows the onboarding progress bar.
+		expect(router.push).toHaveBeenCalledWith({ pathname: '/verify', params: { email: 'player@masterleague.app', fresh: '1' } });
 	});
 
 	test('a server validation error shows its words without the [field] prefix and stays on the screen', async () => {

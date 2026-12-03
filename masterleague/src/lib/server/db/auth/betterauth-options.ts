@@ -11,6 +11,16 @@ import { getEnvVar } from '../../utils/env';
 import { sendEmail } from '$lib/server/email';
 import { PUBLIC_BETTER_AUTH_URL } from '$env/static/public';
 
+/** A table row for a new league member. Imported lazily (it reaches the db and scoring code); never blocks joining. */
+async function joinedLeague(userId: string, organizationId: string) {
+	try {
+		const { addUserToLeagueTable } = await import('../../utils/league-utils');
+		await addUserToLeagueTable(userId, organizationId);
+	} catch (error) {
+		console.error(`[Organization] Couldn't add ${userId} to the table of ${organizationId}:`, error);
+	}
+}
+
 // Initialize Stripe client
 const stripeClient = new Stripe(getEnvVar('STRIPE_SECRET_KEY')!, {
 	apiVersion: '2025-08-27.basil'
@@ -142,13 +152,21 @@ export const betterAuthOptions = {
 			adminRoles: ['admin'] // Roles that have admin access
 		}),
 		organization({
+			// Every way into a league (creating one, being added, accepting an invite on the web or in
+			// the app) gives the player their row in its table, with their season's points so far.
+			organizationHooks: {
+				afterCreateOrganization: async ({ organization, user }) => joinedLeague(user.id, organization.id),
+				afterAddMember: async ({ organization, user }) => joinedLeague(user.id, organization.id),
+				afterAcceptInvitation: async ({ organization, user }) => joinedLeague(user.id, organization.id)
+			},
 			allowUserToCreateOrganization: true,
 			membershipLimit: 100,
 			organizationLimit: 5,
 			invitationExpiresIn: 172800, // 48 hours
 			async sendInvitationEmail(data) {
 				try {
-					const inviteLink = `${PUBLIC_BETTER_AUTH_URL}/accept-invitation/${data.id}`;
+					// The web's invite page is /join/[token]; the app reads the same link.
+					const inviteLink = `${PUBLIC_BETTER_AUTH_URL}/join/${data.id}`;
 
 					await sendEmail({
 						from: { address: 'noreply@mail.masterleague.app', name: 'Master League' },

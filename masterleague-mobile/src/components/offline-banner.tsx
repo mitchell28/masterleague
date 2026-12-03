@@ -7,11 +7,13 @@ import { format, isToday } from 'date-fns';
 import { WifiOff } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeOut, LinearTransition, useReducedMotion } from 'react-native-reanimated';
+import { useUniwind } from 'uniwind';
 
 import { Glass, GLASS_RIM } from '@/components/glass';
 import { Text } from '@/components/ui/text';
 import { EASE, riseIn } from '@/lib/motion';
 import { useIsOnline } from '@/lib/network';
+import { useInk } from '@/lib/theme';
 
 /** "14:32", or "Tue 14:32" when it's from an earlier day. In the phone's own time zone. */
 export function savedAt(updatedAt: number) {
@@ -21,6 +23,8 @@ export function savedAt(updatedAt: number) {
 export function OfflineBanner({ updatedAt }: { updatedAt?: number }) {
 	const online = useIsOnline();
 	const reduceMotion = useReducedMotion();
+	const { theme } = useUniwind();
+	const c = useInk();
 	if (online) return null;
 	const message = updatedAt ? `Offline · showing what you had at ${savedAt(updatedAt)}` : 'Offline · this loads when you reconnect';
 	return (
@@ -36,11 +40,11 @@ export function OfflineBanner({ updatedAt }: { updatedAt?: number }) {
 				accessibilityLiveRegion="polite"
 				accessibilityLabel={message}
 				className="flex-row items-center gap-2 rounded-full px-3.5 py-2"
-				style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: GLASS_RIM.dark }}
+				style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: theme === 'light' ? GLASS_RIM.light : GLASS_RIM.dark }}
 			>
 				<Glass radius={999} />
-				<WifiOff size={14} color="rgba(255,255,255,0.75)" strokeWidth={2.25} />
-				<Text className="text-[13px] text-white/85" style={{ fontVariant: ['tabular-nums'] }}>
+				<WifiOff size={14} color={c.soft} strokeWidth={2.25} />
+				<Text className="text-[13px] text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
 					{message}
 				</Text>
 			</View>

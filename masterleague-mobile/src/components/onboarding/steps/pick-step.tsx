@@ -142,7 +142,7 @@ export function PickStep() {
 }
 
 /** "If it ends 2–1, you get +9": the exact-score points for this match, before you lock in. */
-function PointsPreview({ fixture, score }: { fixture: MatchFixture; score: Prediction | null }) {
+export function PointsPreview({ fixture, score }: { fixture: MatchFixture; score: Prediction | null }) {
 	if (!score) {
 		return <Text className="text-center text-[15px] text-white/60">Tap + and − to set the score.</Text>;
 	}
@@ -159,7 +159,7 @@ function PointsPreview({ fixture, score }: { fixture: MatchFixture; score: Predi
 }
 
 /** How everyone called the match: a three-way bar that fills in, then how many went your way. */
-function CrowdSlab({ fixture, pick, crowd, queued }: { fixture: MatchFixture; pick: Prediction; crowd: AppCrowd | undefined; queued: boolean }) {
+export function CrowdSlab({ fixture, pick, crowd, queued }: { fixture: MatchFixture; pick: Prediction; crowd: AppCrowd | undefined; queued: boolean }) {
 	const others = crowd ? crowd.total - 1 : 0;
 	const line = !crowd
 		? queued

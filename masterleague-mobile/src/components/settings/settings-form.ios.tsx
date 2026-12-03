@@ -7,7 +7,7 @@
  */
 import Constants from 'expo-constants';
 import { Host } from '@expo/ui';
-import { Button, Form, HStack, Image, LabeledContent, Section, Spacer, Text, Toggle } from '@expo/ui/swift-ui';
+import { Button, Form, HStack, Image, LabeledContent, Picker, Section, Spacer, Text, Toggle } from '@expo/ui/swift-ui';
 import {
 	accessibilityHidden,
 	accessibilityIdentifier,
@@ -16,34 +16,41 @@ import {
 	foregroundStyle,
 	listRowBackground,
 	padding,
+	pickerStyle,
 	scrollContentBackground,
+	tag,
 	tint,
 } from '@expo/ui/swift-ui/modifiers';
 import * as Notifications from 'expo-notifications';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AppState, Linking } from 'react-native';
+import { useUniwind } from 'uniwind';
 
 import type { AppLeague } from '@/lib/api-types';
 import { authClient } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
 import { planDeadlineReminder } from '@/lib/reminders';
 import { confirmSignOut } from '@/lib/sign-out';
-import { brand } from '@/lib/theme';
+import { ink } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
-import { useAppStore } from '@/stores/app';
-
-const RED = '#FF6B6B';
-const MUTED = '#FFFFFF99';
+import { useAppStore, type ThemePreference } from '@/stores/app';
 
 export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 	const resetOnboarding = useAppStore((s) => s.resetOnboarding);
+	const themePreference = useAppStore((s) => s.theme);
+	const setTheme = useAppStore((s) => s.setTheme);
+	const { theme } = useUniwind();
+	const scheme = theme === 'light' ? 'light' : 'dark';
+	const c = ink[scheme];
+	const MUTED = c.soft;
+	const RED = c.danger;
 	const setAnswer = useAppStore((s) => s.setAnswer);
 	const email = authClient.useSession().data?.user.email;
 	const gw = useGameweekView();
 	const reminders = useNotificationsGranted();
-	// Translucent rows so the green scene shows through, like the glass fields on sign-in.
-	const row = listRowBackground('#FFFFFF14');
+	// Translucent rows so the scene shows through, like the glass fields on sign-in.
+	const row = listRowBackground(c.row);
 	// Icons sit beside a text label, so VoiceOver reads the label only.
 	const decorative = accessibilityHidden(true);
 
@@ -65,8 +72,8 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 	};
 
 	return (
-		<Host style={{ flex: 1 }} useViewportSizeMeasurement colorScheme="dark">
-			<Form modifiers={[tint(brand.mint), scrollContentBackground('hidden')]}>
+		<Host style={{ flex: 1 }} useViewportSizeMeasurement colorScheme={scheme}>
+			<Form modifiers={[tint(c.accent), scrollContentBackground('hidden')]}>
 				{leagues.length ? (
 					<Section title="Your leagues">
 						{leagues.map((league) => (
@@ -82,15 +89,15 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 									<Image
 										systemName={league.isMain ? 'trophy.fill' : 'person.3.fill'}
 										size={16}
-										color={brand.mint}
+										color={c.accent}
 										modifiers={[decorative]}
 									/>
-									<Text modifiers={[foregroundStyle('#FFFFFF')]}>{league.name}</Text>
+									<Text modifiers={[foregroundStyle(c.text)]}>{league.name}</Text>
 									<Spacer />
 									<Text modifiers={[foregroundStyle(MUTED)]}>
 										{league.position ? `#${league.position} of ${league.players}` : `${league.players} players`}
 									</Text>
-									<Image systemName="chevron.right" size={13} color="#FFFFFF59" modifiers={[decorative]} />
+									<Image systemName="chevron.right" size={13} color={c.faint} modifiers={[decorative]} />
 								</HStack>
 							</Button>
 						))}
@@ -125,12 +132,28 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 						}}
 					>
 						<HStack spacing={12}>
-							<Image systemName="crown.fill" size={16} color={brand.mint} modifiers={[decorative]} />
-							<Text modifiers={[foregroundStyle('#FFFFFF')]}>Start your own league</Text>
+							<Image systemName="crown.fill" size={16} color={c.accent} modifiers={[decorative]} />
+							<Text modifiers={[foregroundStyle(c.text)]}>Start your own league</Text>
 							<Spacer />
-							<Image systemName="chevron.right" size={13} color="#FFFFFF59" modifiers={[decorative]} />
+							<Image systemName="chevron.right" size={13} color={c.faint} modifiers={[decorative]} />
 						</HStack>
 					</Button>
+				</Section>
+
+				<Section title="Appearance">
+					<Picker<ThemePreference>
+						label="Theme"
+						selection={themePreference}
+						onSelectionChange={(value) => {
+							haptics.tick();
+							setTheme(value);
+						}}
+						modifiers={[pickerStyle('segmented'), row, accessibilityIdentifier('settings-theme')]}
+					>
+						<Text modifiers={[tag('system')]}>System</Text>
+						<Text modifiers={[tag('light')]}>Light</Text>
+						<Text modifiers={[tag('dark')]}>Dark</Text>
+					</Picker>
 				</Section>
 
 				<Section title="Account">

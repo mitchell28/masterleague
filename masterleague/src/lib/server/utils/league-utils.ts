@@ -3,47 +3,36 @@ import { leagueTable } from '$lib/server/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { CURRENT_SEASON } from '$lib/server/config/season';
+import { seasonTotals } from '$lib/server/engine/data/league-rows';
 
+/**
+ * Gives a player their row in a league's table, carrying their season so far: their picks count in
+ * every league they're in, so joining part-way through brings their points with them. Safe to call
+ * again (it rewrites the row from their picks).
+ */
 export async function addUserToLeagueTable(
 	userId: string,
 	organizationId: string,
 	season = CURRENT_SEASON
 ) {
-	// Check if user already exists in league table for this org/season
-	const existingEntry = await db
-		.select()
-		.from(leagueTable)
-		.where(
-			and(
-				eq(leagueTable.userId, userId),
-				eq(leagueTable.organizationId, organizationId),
-				eq(leagueTable.season, season)
-			)
-		)
-		.limit(1);
-
-	if (existingEntry.length > 0) {
-		return existingEntry[0]; // Already exists
-	}
-
-	// Create new league table entry
-	const [newEntry] = await db
+	const totals = (await seasonTotals([userId], season)).get(userId);
+	const values = {
+		totalPoints: totals?.totalPoints ?? 0,
+		correctScorelines: totals?.correctScorelines ?? 0,
+		correctOutcomes: totals?.correctOutcomes ?? 0,
+		predictedFixtures: totals?.predictedFixtures ?? 0,
+		completedFixtures: totals?.completedFixtures ?? 0,
+		lastUpdated: new Date()
+	};
+	const [entry] = await db
 		.insert(leagueTable)
-		.values({
-			id: randomUUID(),
-			userId,
-			organizationId,
-			season,
-			totalPoints: 0,
-			correctScorelines: 0,
-			correctOutcomes: 0,
-			predictedFixtures: 0,
-			completedFixtures: 0,
-			lastUpdated: new Date()
+		.values({ id: randomUUID(), userId, organizationId, season, ...values })
+		.onConflictDoUpdate({
+			target: [leagueTable.userId, leagueTable.organizationId, leagueTable.season],
+			set: values
 		})
 		.returning();
-
-	return newEntry;
+	return entry;
 }
 
 export async function removeUserFromLeagueTable(
