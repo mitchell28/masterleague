@@ -1,11 +1,22 @@
 /**
- * 2026-27 Premier League clubs, matching the web app's `teams` table (same ids and crests).
- * Crests load from football-data.org (the website's source): SVGs where they're clean (Bournemouth's
- * is 1044), and the website's transparent PNGs for Coventry, Ipswich, Forest and Sunderland, whose SVGs
- * have a solid white background baked in.
- * Static for onboarding; moves to the backend's teams endpoint once the app is wired to the API.
+ * 2026-27 Premier League clubs, matching the web app's `teams` table (same ids).
+ * Crests are SVGs served by the website from `static/crests/<id>.svg`, so they're transparent on the
+ * app's green and can be fixed in one place. Most are the vector crests from each club's Wikipedia
+ * article, with their `<style>` classes inlined as attributes for the native SVG renderers. Three stay
+ * on football-data.org's vectors: Liverpool (Wikipedia's is ~860 KB of gradients), Manchester United
+ * (Wikipedia's uses a blur filter) and Coventry (Wikipedia's colours are embedded PNGs behind masks;
+ * ours is a trace with the white background removed).
  * `colour` is the club's primary colour, used to tint the club picker.
  */
+import { API_URL } from '@/lib/api-url';
+
+/**
+ * Bump when a crest file changes: expo-image keeps images on disk by URL, so without a new URL
+ * phones would go on showing the old one.
+ */
+const CREST_VERSION = 5;
+const crest = (id: string) => `${API_URL}/crests/${id}.svg?v=${CREST_VERSION}`;
+
 export type Club = {
 	id: string;
 	name: string;
@@ -15,26 +26,26 @@ export type Club = {
 };
 
 export const CLUBS: readonly Club[] = [
-	{ id: 'ars', name: 'Arsenal', short: 'ARS', crest: 'https://crests.football-data.org/57.svg', colour: '#EF0107' },
-	{ id: 'avl', name: 'Aston Villa', short: 'AVL', crest: 'https://crests.football-data.org/58.svg', colour: '#95BFE5' },
-	{ id: 'bou', name: 'Bournemouth', short: 'BOU', crest: 'https://crests.football-data.org/1044.svg', colour: '#DA291C' },
-	{ id: 'bre', name: 'Brentford', short: 'BRE', crest: 'https://crests.football-data.org/402.svg', colour: '#E30613' },
-	{ id: 'bha', name: 'Brighton', short: 'BHA', crest: 'https://crests.football-data.org/397.svg', colour: '#0057B8' },
-	{ id: 'che', name: 'Chelsea', short: 'CHE', crest: 'https://crests.football-data.org/61.svg', colour: '#034694' },
-	{ id: 'cov', name: 'Coventry City', short: 'COV', crest: 'https://crests.football-data.org/1076.png', colour: '#59CBE8' },
-	{ id: 'cry', name: 'Crystal Palace', short: 'CRY', crest: 'https://crests.football-data.org/354.svg', colour: '#1B458F' },
-	{ id: 'eve', name: 'Everton', short: 'EVE', crest: 'https://crests.football-data.org/62.svg', colour: '#003399' },
-	{ id: 'ful', name: 'Fulham', short: 'FUL', crest: 'https://crests.football-data.org/63.svg', colour: '#CC0000' },
-	{ id: 'hul', name: 'Hull City', short: 'HUL', crest: 'https://crests.football-data.org/322.svg', colour: '#F5A12D' },
-	{ id: 'ips', name: 'Ipswich Town', short: 'IPS', crest: 'https://crests.football-data.org/349.png', colour: '#3A64A3' },
-	{ id: 'lee', name: 'Leeds United', short: 'LEE', crest: 'https://crests.football-data.org/341.svg', colour: '#FFCD00' },
-	{ id: 'liv', name: 'Liverpool', short: 'LIV', crest: 'https://crests.football-data.org/64.svg', colour: '#C8102E' },
-	{ id: 'mci', name: 'Manchester City', short: 'MCI', crest: 'https://crests.football-data.org/65.svg', colour: '#6CABDD' },
-	{ id: 'mun', name: 'Manchester United', short: 'MUN', crest: 'https://crests.football-data.org/66.svg', colour: '#DA291C' },
-	{ id: 'new', name: 'Newcastle United', short: 'NEW', crest: 'https://crests.football-data.org/67.svg', colour: '#41B6E6' },
-	{ id: 'not', name: "Nott'm Forest", short: 'NOT', crest: 'https://crests.football-data.org/351.png', colour: '#DD0000' },
-	{ id: 'sun', name: 'Sunderland', short: 'SUN', crest: 'https://crests.football-data.org/71.png', colour: '#EB172B' },
-	{ id: 'tot', name: 'Tottenham', short: 'TOT', crest: 'https://crests.football-data.org/73.svg', colour: '#132257' },
+	{ id: 'ars', name: 'Arsenal', short: 'ARS', crest: crest('ars'), colour: '#EF0107' },
+	{ id: 'avl', name: 'Aston Villa', short: 'AVL', crest: crest('avl'), colour: '#95BFE5' },
+	{ id: 'bou', name: 'Bournemouth', short: 'BOU', crest: crest('bou'), colour: '#DA291C' },
+	{ id: 'bre', name: 'Brentford', short: 'BRE', crest: crest('bre'), colour: '#E30613' },
+	{ id: 'bha', name: 'Brighton', short: 'BHA', crest: crest('bha'), colour: '#0057B8' },
+	{ id: 'che', name: 'Chelsea', short: 'CHE', crest: crest('che'), colour: '#034694' },
+	{ id: 'cov', name: 'Coventry City', short: 'COV', crest: crest('cov'), colour: '#59CBE8' },
+	{ id: 'cry', name: 'Crystal Palace', short: 'CRY', crest: crest('cry'), colour: '#1B458F' },
+	{ id: 'eve', name: 'Everton', short: 'EVE', crest: crest('eve'), colour: '#003399' },
+	{ id: 'ful', name: 'Fulham', short: 'FUL', crest: crest('ful'), colour: '#CC0000' },
+	{ id: 'hul', name: 'Hull City', short: 'HUL', crest: crest('hul'), colour: '#F5A12D' },
+	{ id: 'ips', name: 'Ipswich Town', short: 'IPS', crest: crest('ips'), colour: '#3A64A3' },
+	{ id: 'lee', name: 'Leeds United', short: 'LEE', crest: crest('lee'), colour: '#FFCD00' },
+	{ id: 'liv', name: 'Liverpool', short: 'LIV', crest: crest('liv'), colour: '#C8102E' },
+	{ id: 'mci', name: 'Manchester City', short: 'MCI', crest: crest('mci'), colour: '#6CABDD' },
+	{ id: 'mun', name: 'Manchester United', short: 'MUN', crest: crest('mun'), colour: '#DA291C' },
+	{ id: 'new', name: 'Newcastle United', short: 'NEW', crest: crest('new'), colour: '#41B6E6' },
+	{ id: 'not', name: "Nott'm Forest", short: 'NOT', crest: crest('not'), colour: '#DD0000' },
+	{ id: 'sun', name: 'Sunderland', short: 'SUN', crest: crest('sun'), colour: '#EB172B' },
+	{ id: 'tot', name: 'Tottenham', short: 'TOT', crest: crest('tot'), colour: '#132257' },
 ];
 
 export const clubById = (id: string | null | undefined): Club | undefined =>

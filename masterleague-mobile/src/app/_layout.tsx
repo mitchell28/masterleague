@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Toaster } from 'sonner-native';
 import { Uniwind, useUniwind } from 'uniwind';
 
+import { FinaleHandoff } from '@/components/onboarding/finale-handoff';
 import { authClient } from '@/lib/auth-client';
 import { watchNetwork } from '@/lib/network';
 import { persistQueryCache, queryClient, restoreQueryCache } from '@/lib/query-client';
@@ -56,7 +57,12 @@ export default function RootLayout() {
 
 	// SF Pro is the system font, so only the saved state, the saved query cache and the session
 	// (cached in secure-store, so this is quick offline too) need to load.
-	const ready = hydrated && cacheReady && !session.isPending;
+	// Latched: only the first load gates the tree. Better Auth refetches the session every time the
+	// app comes back to the foreground (which a Face ID password autofill counts as), and while signed
+	// out that refetch sets isPending back to true. Un-gating then would unmount every screen and
+	// drop the player back at the start of onboarding with an empty form.
+	const [ready, setReady] = useState(false);
+	if (!ready && hydrated && cacheReady && !session.isPending) setReady(true);
 	useEffect(() => {
 		if (ready) void SplashScreen.hideAsync();
 	}, [ready]);
@@ -72,11 +78,14 @@ export default function RootLayout() {
 				<ThemeProvider value={navTheme[scheme]}>
 					<StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
 					<Stack screenOptions={{ headerShown: false }}>
+						{/* Finishing onboarding: Home appears at once under FinaleHandoff's cover, which then
+						    dissolves (a push dimmed the finale to black as it slid; a fade brought Home up
+						    from the dark base colour). Signing out fades back to onboarding. */}
 						<Stack.Protected guard={!inApp}>
-							<Stack.Screen name="(onboarding)" />
+							<Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
 						</Stack.Protected>
 						<Stack.Protected guard={inApp}>
-							<Stack.Screen name="(tabs)" />
+							<Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
 							<Stack.Screen name="league/[id]" />
 							<Stack.Screen name="hall-of-fame" />
 						</Stack.Protected>
@@ -87,6 +96,7 @@ export default function RootLayout() {
 							/>
 						</Stack.Protected>
 					</Stack>
+					<FinaleHandoff inApp={inApp} />
 					<Toaster theme={scheme} position="top-center" />
 					<PortalHost />
 				</ThemeProvider>

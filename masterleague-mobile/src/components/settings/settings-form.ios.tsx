@@ -12,9 +12,11 @@ import {
 	accessibilityHidden,
 	accessibilityIdentifier,
 	accessibilityLabel,
+	controlSize,
 	font,
 	foregroundStyle,
 	listRowBackground,
+	listRowInsets,
 	padding,
 	pickerStyle,
 	scrollContentBackground,
@@ -148,7 +150,14 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 							haptics.tick();
 							setTheme(value);
 						}}
-						modifiers={[pickerStyle('segmented'), row, accessibilityIdentifier('settings-theme')]}
+						// The segmented control is its own glass pill, so its row is clear and edge to edge: no pill-in-a-box.
+						modifiers={[
+							pickerStyle('segmented'),
+							controlSize('large'),
+							listRowBackground('#00000000'),
+							listRowInsets({ top: 0, leading: 0, bottom: 0, trailing: 0 }),
+							accessibilityIdentifier('settings-theme'),
+						]}
 					>
 						<Text modifiers={[tag('system')]}>System</Text>
 						<Text modifiers={[tag('light')]}>Light</Text>

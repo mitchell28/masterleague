@@ -4,7 +4,6 @@
  * (one-time-code) and submits itself at six digits. Once verified, the app signs in with the details
  * held from the previous screen; new players go on to setup, returning ones to Home.
  */
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft } from 'lucide-react-native';
@@ -31,7 +30,7 @@ const CODE_LENGTH = 6;
 const RESEND_WAIT = 30;
 
 export default function VerifyScreen() {
-	const { email = '', fresh } = useLocalSearchParams<{ email: string; fresh?: string }>();
+	const { email = '' } = useLocalSearchParams<{ email: string }>();
 	const completeOnboarding = useAppStore((s) => s.completeOnboarding);
 	const [code, setCode] = useState('');
 	const [error, setError] = useState<string | null>(null);
@@ -131,12 +130,8 @@ export default function VerifyScreen() {
 							fallbackIcon={<ChevronLeft size={22} color="#FFFFFF" />}
 						/>
 					</View>
-					{/* A new sign-up sees the onboarding progress bar here (drawn by the layout) instead of the logo. */}
-					{fresh === '1' ? (
-						<View style={LOGO_SIZE} />
-					) : (
-						<Image source={require('@/assets/brand/masterleague.svg')} style={LOGO_SIZE} contentFit="contain" accessibilityLabel="Master League" />
-					)}
+					{/* The onboarding progress bar sits here (drawn by the layout). */}
+					<View style={LOGO_SIZE} />
 				</View>
 
 				<KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

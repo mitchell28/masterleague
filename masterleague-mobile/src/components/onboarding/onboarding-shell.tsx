@@ -6,9 +6,11 @@
  * they carry across steps.
  * Motion (lib/motion.ts): the content lands first, then the headline line by line, then the
  * helper. A change of `lines` (e.g. 'Locked in') replays the headline in place.
+ * The content and the pill sit in a keyboard-avoiding view, so a step with a field (the invite)
+ * keeps both above the keyboard; the headline and ball stay put, as the ball is drawn at a fixed spot.
  */
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { AnimatedHeadline } from '@/components/animated-headline';
@@ -57,14 +59,16 @@ export function OnboardingShell({ lines, helper, children, primaryLabel, onPrima
 				{/* The football (in the onboarding layout) sits here, in the same place on every step. */}
 				<View style={{ height: BALL_SIZE + 6 }} />
 
-				<Animated.View entering={heroIn()} className="flex-1 px-5 pt-4">
-					{children}
-				</Animated.View>
+				<KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+					<Animated.View entering={heroIn()} className="flex-1 px-5 pt-4">
+						{children}
+					</Animated.View>
 
-				<View className="gap-4 px-6 pt-4 pb-2">
-					<NativeButton scheme="dark" label={primaryLabel} onPress={onPrimary} disabled={primaryDisabled} />
-					{secondaryLabel && onSecondary ? <NativeButton scheme="dark" variant="link" label={secondaryLabel} onPress={onSecondary} /> : null}
-				</View>
+					<View className="gap-4 px-6 pt-4 pb-2">
+						<NativeButton scheme="dark" label={primaryLabel} onPress={onPrimary} disabled={primaryDisabled} />
+						{secondaryLabel && onSecondary ? <NativeButton scheme="dark" variant="link" label={secondaryLabel} onPress={onSecondary} /> : null}
+					</View>
+				</KeyboardAvoidingView>
 			</SafeAreaView>
 		</View>
 	);

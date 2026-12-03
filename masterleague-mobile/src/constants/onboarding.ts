@@ -1,5 +1,5 @@
 /**
- * Onboarding, play first: the welcome screen is your first real call (with the crowd reveal), then
+ * Onboarding, play first: the welcome, then your first real call (with the crowd reveal), then
  * who you're playing with (everyone, an invite, or your own league), then the account (the same
  * fields as the website) and its code, then deadline reminders; the paywall (only for starting a
  * league) and the 'You're in' finale follow. Copy lives here so it can be reworded or translated
@@ -7,6 +7,9 @@
  */
 /** Brand logo in the welcome and sign-in top bar: the same size and place on both. */
 export const LOGO_SIZE = { width: 92, height: 43 } as const;
+
+/** Space each side of the progress bar: clear of the back button, wide enough for a segment per page. */
+export const PROGRESS_INSET = 84;
 
 /** Size of the persistent football, which sits just below each step's text block. */
 export const BALL_SIZE = 84;
@@ -16,21 +19,96 @@ export const STEP_TEXT_HEIGHT = 150;
 /** The step screens (`/[step]`). 'pick' is only for a signed-in player who has no first pick yet. */
 export const ONBOARDING_STEPS = ['pick', 'league', 'reminders'] as const;
 /**
- * The progress bar's steps, one bar each, shown on every screen after the welcome (which is the
- * intro and keeps the logo): who you're playing with, the account, its code, reminders.
+ * The pages behind the progress bar: every onboarding page the player will see after the welcome
+ * (which has no bar), up to the 'You're in' finale. A new player: their first call, who they're
+ * playing with, the account, its code, the pick step (only if there was no match to call before
+ * the account), reminders, the paywall (only for starting a league) and the finale. Signing in to
+ * an existing account: the call stage, the account and, if it turns out to be unverified, the code.
+ * The 'welcome' stage is the first call (first-pick.tsx); the welcome page itself isn't a stage.
  */
-export const JOURNEY = ['league', 'account', 'code', 'reminders'] as const;
+type Stage = 'welcome' | 'league' | 'account' | 'code' | 'pick' | 'reminders' | 'paywall' | 'ready';
+
+/** Which stage each page (route slug) is. */
+const STAGE_OF: Record<string, Stage> = {
+	'first-pick': 'welcome',
+	league: 'league',
+	'sign-in': 'account',
+	verify: 'code',
+	pick: 'pick',
+	reminders: 'reminders',
+	paywall: 'paywall',
+	ready: 'ready',
+};
+
+type JourneyAnswers = { hasFirstPick: boolean; leagueChoice: string | null };
+
+function stagesFor(slug: string, params: { mode?: string; fresh?: string }, answers: JourneyAnswers): Stage[] {
+	if (slug === 'sign-in' && params.mode === 'returning') return ['welcome', 'account'];
+	if (slug === 'verify' && params.fresh !== '1') return ['welcome', 'account', 'code'];
+	// On the first-call page the pick is made there, so it isn't a later page of its own.
+	const pick = !answers.hasFirstPick && slug !== 'first-pick';
+	return [
+		'welcome',
+		'league',
+		'account',
+		'code',
+		...(pick ? (['pick'] as const) : []),
+		'reminders',
+		...(answers.leagueChoice === 'start' ? (['paywall'] as const) : []),
+		'ready',
+	];
+}
 
 /**
- * Where a screen sits in JOURNEY, or -1 for no progress bar. The account and code screens only
- * count for a new sign-up (`fresh`), not for signing in to an existing account.
+ * The bar shows chapters, not pages: a few named groups that never change in number, whatever the
+ * player chooses. A chapter with several pages (the account and its code; the pick, reminders,
+ * paywall and finale) fills up as you move through them.
  */
-export function journeyIndex(slug: string, params: { mode?: string; fresh?: string }): number {
-	if (slug === 'league') return 0;
-	if (slug === 'sign-in') return params.mode === 'returning' ? -1 : 1;
-	if (slug === 'verify') return params.fresh === '1' ? 2 : -1;
-	if (slug === 'reminders') return 3;
-	return -1;
+export type ChapterKey = 'call' | 'league' | 'account' | 'kickoff';
+
+const CHAPTER_OF: Record<Stage, ChapterKey> = {
+	welcome: 'call',
+	league: 'league',
+	account: 'account',
+	code: 'account',
+	pick: 'kickoff',
+	reminders: 'kickoff',
+	paywall: 'kickoff',
+	ready: 'kickoff',
+};
+
+export const CHAPTER_LABEL: Record<ChapterKey, string> = {
+	call: 'Your call',
+	league: 'League',
+	account: 'Account',
+	kickoff: 'Kick-off',
+};
+
+export type JourneyProgress = {
+	/** The page, out of every page this player will see. */
+	index: number;
+	total: number;
+	/** The chapters this player goes through, in order. */
+	chapters: ChapterKey[];
+	/** The chapter you're in. */
+	chapter: number;
+	/** How far through that chapter's pages you are: 1 on its last page. */
+	chapterFill: number;
+};
+
+/** Where a page sits on the progress bar, or null if it isn't an onboarding page. */
+export function journeyProgress(slug: string, params: { mode?: string; fresh?: string }, answers: JourneyAnswers): JourneyProgress | null {
+	const stage = STAGE_OF[slug];
+	if (!stage) return null;
+	const stages = stagesFor(slug, params, answers);
+	const found = stages.indexOf(stage);
+	// A page this player wasn't expected to see (e.g. the paywall chosen late): just before the next.
+	const index = found >= 0 ? found : stages.indexOf('reminders');
+	const chapters = [...new Set(stages.map((s) => CHAPTER_OF[s]))];
+	const key = CHAPTER_OF[stages[index]];
+	const pages = stages.filter((s) => CHAPTER_OF[s] === key);
+	const page = pages.indexOf(stages[index]);
+	return { index, total: stages.length, chapters, chapter: chapters.indexOf(key), chapterFill: (page + 1) / pages.length };
 }
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
@@ -48,7 +126,7 @@ export const STEP_COPY = {
 	},
 	locked: {
 		lines: ['Locked {in}'],
-		helper: 'Here’s how everyone else called it.',
+		helper: 'Here’s the crowd. You can still change yours.',
 	},
 	noMatch: {
 		lines: ['Call every', '{score}'],

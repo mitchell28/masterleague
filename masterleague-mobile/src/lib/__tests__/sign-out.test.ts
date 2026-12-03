@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 import { authClient } from '@/lib/auth-client';
 import { queryClient } from '@/lib/query-client';
 import { confirmSignOut, signOut } from '@/lib/sign-out';
+import { useAppStore } from '@/stores/app';
 import { usePredictions } from '@/stores/predictions';
 
 // A stand-in for Better Auth's Expo client: it drops the session on the phone at once, then (here)
@@ -54,6 +55,21 @@ test('clears picks and cached data without waiting for the server', async () => 
 	expect(usePredictions.getState().drafts).toEqual({});
 	expect(queryClient.getQueryData(['me'])).toBeUndefined();
 	expect(await AsyncStorage.getItem('masterleague-query-cache')).toBeNull();
+});
+
+test('forgets the welcome-screen pick and league choice, but keeps the club', async () => {
+	const { setAnswer } = useAppStore.getState();
+	setAnswer('clubId', 'ars');
+	setAnswer('firstPick', { fixtureId: 'f1', home: 2, away: 1 });
+	setAnswer('leagueChoice', 'invite');
+	setAnswer('inviteToken', 'inv1');
+
+	await signOut();
+	const { answers } = useAppStore.getState();
+	expect(answers.firstPick).toBeNull();
+	expect(answers.leagueChoice).toBeNull();
+	expect(answers.inviteToken).toBeNull();
+	expect(answers.clubId).toBe('ars');
 });
 
 test('with no unsent picks it signs out straight away', async () => {

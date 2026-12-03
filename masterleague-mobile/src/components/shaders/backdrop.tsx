@@ -10,8 +10,8 @@
  * Motion is slow and subtle; it freezes under Reduce Motion.
  */
 import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
-import { useEffect, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
 const source = Skia.RuntimeEffect.Make(`
@@ -19,7 +19,6 @@ uniform float2 iResolution;
 uniform float iTime;
 uniform float uLight;
 uniform float uGold;
-uniform float uNavy;
 
 // Precision-safe hash (no large sin arguments), so grain stays random across the whole screen.
 float hash(float2 p) {
@@ -110,17 +109,13 @@ half4 main(float2 fragCoord) {
 	} else {
 		// ---- Night: deep green at the top, darker through the middle, black at the bottom ----
 		// Gold (the Hall of Fame): deep amber at the top, a honey beam and a gold wash.
-		// Navy (the Hall of Fame, under its gold light): midnight navy into near-black blue.
-		float3 top = mix(mix(float3(0.12, 0.36, 0.29), float3(0.36, 0.25, 0.07), uGold), float3(0.11, 0.15, 0.28), uNavy);
-		float3 mid = mix(mix(float3(0.035, 0.13, 0.105), float3(0.12, 0.08, 0.025), uGold), float3(0.035, 0.05, 0.11), uNavy);
-		float3 low = mix(mix(float3(0.002, 0.008, 0.008), float3(0.008, 0.006, 0.002), uGold), float3(0.004, 0.006, 0.016), uNavy);
-		col = mix(top, mid, smoothstep(0.0, 0.6, uv.y));
-		col = mix(col, low, smoothstep(0.66, 1.0, uv.y));
+		col = mix(mix(float3(0.12, 0.36, 0.29), float3(0.36, 0.25, 0.07), uGold), mix(float3(0.035, 0.13, 0.105), float3(0.12, 0.08, 0.025), uGold), smoothstep(0.0, 0.6, uv.y));
+		col = mix(col, mix(float3(0.002, 0.008, 0.008), float3(0.008, 0.006, 0.002), uGold), smoothstep(0.66, 1.0, uv.y));
 		col = screen(col, mix(float3(0.62, 1.0, 0.86), float3(1.0, 0.8, 0.45), uGold) * beam * 0.6);
 		col += mix(float3(0.55, 0.95, 0.80), float3(1.0, 0.85, 0.55), uGold) * shafts * 0.045;
 		col += line * 0.06;
 		col *= 1.0 - 0.55 * edge;
-		col = screen(col, mix(mix(float3(0.04, 0.92, 0.56), float3(0.95, 0.64, 0.1), uGold), float3(0.22, 0.34, 0.8), uNavy) * wash * mix(0.3, 0.2, uNavy));
+		col = screen(col, mix(float3(0.04, 0.92, 0.56), float3(0.95, 0.64, 0.1), uGold) * wash * 0.3);
 		col += grain * (0.065 + 0.02 * beam);
 	}
 
@@ -131,12 +126,18 @@ half4 main(float2 fragCoord) {
 /** The light scene's overall colour, behind the shader and screen transitions. */
 export const LIGHT_BASE = '#E2F0E9';
 
+/**
+ * One clock for every backdrop: each new one starts where a running one would be by now, so when a
+ * screen hands over to another (onboarding's finale to Home) the light carries on instead of jumping.
+ */
+const CLOCK_START = Date.now();
+/** The scene's drift, in seconds, as of now. Starts mid-drift so the first frame isn't the noise origin. */
+const clockNow = () => 6 + (Date.now() - CLOCK_START) / 1000;
+
 /** The scene's flat colour behind the shader, per mode and tone. */
 const BASE = {
 	mint: { dark: '#0A2019', light: LIGHT_BASE },
 	gold: { dark: '#1E1606', light: '#F1E8D6' },
-	/** Midnight navy under a gold light; by day it's the gold scene. */
-	navy: { dark: '#0B1122', light: '#F1E8D6' },
 } as const;
 
 export type BackdropTone = keyof typeof BASE;
@@ -145,7 +146,7 @@ export type BackdropTone = keyof typeof BASE;
  * `live` pauses the drift without changing the picture: the main tabs stay mounted behind each
  * other, so each one only animates while it's the visible screen. `light` draws the daytime
  * version for light mode (onboarding and the paywall always use the dark one). `tone` swaps the
- * mint light for gold, or for gold light over midnight navy (the Hall of Fame).
+ * mint light for gold (the Hall of Fame).
  */
 export function Backdrop({
 	live = true,
@@ -157,9 +158,15 @@ export function Backdrop({
 	tone?: BackdropTone;
 }) {
 	const reduceMotion = useReducedMotion();
-	const [size, setSize] = useState({ width: 1, height: 1 });
-	// Seconds of drift. Starts mid-drift so the first frame isn't the noise origin.
-	const time = useSharedValue(6);
+	// The canvas's own size, from layout. Not Skia's `onSize`: that calls measure() every frame,
+	// and the tabs' backdrops stay mounted while hidden, where it fails and warns each frame.
+	// It starts at the screen's size: the scene
+	// is full screen, and a first frame drawn at a placeholder size would paint it all in the
+	// bottom colour (the "no glow" page) until something redrew it.
+	const window = useWindowDimensions();
+	const size = useSharedValue({ width: window.width, height: window.height });
+	// Seconds of drift, on the shared clock.
+	const time = useSharedValue(clockNow);
 	const ticker = useFrameCallback((frame) => {
 		'worklet';
 		time.set(time.get() + (frame.timeSincePreviousFrame ?? 16) / 1000);
@@ -168,18 +175,20 @@ export function Backdrop({
 		ticker.setActive(live && !reduceMotion);
 	}, [live, reduceMotion, ticker]);
 	const uniforms = useDerivedValue(() => ({
-		iResolution: [size.width, size.height],
+		iResolution: [Math.max(1, size.get().width), Math.max(1, size.get().height)],
 		iTime: time.get(),
 		uLight: light ? 1 : 0,
-		uGold: tone === 'mint' ? 0 : 1,
-		uNavy: tone === 'navy' && !light ? 1 : 0,
+		uGold: tone === 'gold' ? 1 : 0,
 	}));
 
 	return (
 		<View
 			style={[StyleSheet.absoluteFill, { backgroundColor: BASE[tone][light ? 'light' : 'dark'] }]}
 			pointerEvents="none"
-			onLayout={(e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
+			onLayout={(e) => {
+				const { width, height } = e.nativeEvent.layout;
+				if (width > 0 && height > 0) size.set({ width, height });
+			}}
 		>
 			{source ? (
 				<Canvas style={StyleSheet.absoluteFill}>

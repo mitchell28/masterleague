@@ -7,7 +7,6 @@
  * a 6-digit code (the verify screen), then sign in. An unverified sign-in goes to the code too.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
@@ -38,16 +37,11 @@ type InputRef = ComponentRef<typeof TextInput>;
 
 export default function AccountScreen() {
 	// `email` comes from an invite: it only works for the address it was sent to.
-	const params = useLocalSearchParams<{ mode?: 'returning'; email?: string }>();
+	const params = useLocalSearchParams<{ mode?: 'returning' | 'new'; email?: string }>();
 	const keepingPick = useAppStore((s) => !!s.answers.firstPick);
-	const linkedMode: Mode = params.mode === 'returning' ? 'signin' : 'signup';
-	const [mode, setMode] = useState<Mode>(linkedMode);
-	// Follow the link if the screen is reopened with a different mode (React's "adjust state on prop change").
-	const [lastLinked, setLastLinked] = useState<Mode>(linkedMode);
-	if (lastLinked !== linkedMode) {
-		setLastLinked(linkedMode);
-		setMode(linkedMode);
-	}
+	// The mode lives in the URL, not in state: the onboarding layout reads it to decide whether to
+	// draw the progress bar, so switching modes here has to switch it there too.
+	const mode: Mode = params.mode === 'returning' ? 'signin' : 'signup';
 	const signUp = mode === 'signup';
 	const completeOnboarding = useAppStore((s) => s.completeOnboarding);
 
@@ -140,7 +134,7 @@ export default function AccountScreen() {
 		haptics.tap();
 		clearErrors();
 		setFormError(null);
-		setMode(signUp ? 'signin' : 'signup');
+		router.setParams({ mode: signUp ? 'returning' : 'new' });
 	};
 
 	const socialSoon = (provider: string) => {
@@ -163,12 +157,8 @@ export default function AccountScreen() {
 							fallbackIcon={<ChevronLeft size={22} color="#FFFFFF" />}
 						/>
 					</View>
-					{/* A new sign-up sees the onboarding progress bar here (drawn by the layout) instead of the logo. */}
-					{linkedMode === 'signup' ? (
-						<View style={LOGO_SIZE} />
-					) : (
-						<Image source={require('@/assets/brand/masterleague.svg')} style={LOGO_SIZE} contentFit="contain" accessibilityLabel="Master League" />
-					)}
+					{/* The onboarding progress bar sits here (drawn by the layout). */}
+					<View style={LOGO_SIZE} />
 				</View>
 
 				<KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

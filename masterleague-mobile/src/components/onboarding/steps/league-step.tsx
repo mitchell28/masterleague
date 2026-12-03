@@ -8,8 +8,8 @@
  */
 import { router } from 'expo-router';
 import { Check, Mail, Plus, Trophy, type LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { GlassField } from '@/components/auth/glass-field';
@@ -38,6 +38,14 @@ export function LeagueStep() {
 	const inviteId = choice === 'invite' ? inviteIdFrom(inviteText) : null;
 	const invite = useInvite(inviteId);
 
+	// With an invite chosen, the field and what it finds sit at the end of the list. Keep the end in
+	// view whenever the list resizes: the keyboard opening shrinks it to the gap above the button,
+	// and the field would otherwise be left under the keyboard.
+	const scroll = useRef<ScrollViewInstance>(null);
+	const followEnd = () => {
+		if (choice === 'invite') scroll.current?.scrollToEnd({ animated: !reduceMotion });
+	};
+
 	const ready = choice !== 'invite' || !!invite.data;
 	const next = () => {
 		haptics.tap();
@@ -48,7 +56,14 @@ export function LeagueStep() {
 
 	return (
 		<OnboardingShell {...STEP_COPY.league} primaryLabel="Continue" primaryDisabled={!ready} onPrimary={next}>
-			<ScrollView contentContainerClassName="gap-2.5 pb-4" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+			<ScrollView
+				ref={scroll}
+				contentContainerClassName="gap-2.5 pb-4"
+				keyboardShouldPersistTaps="handled"
+				showsVerticalScrollIndicator={false}
+				onLayout={followEnd}
+				onContentSizeChange={followEnd}
+			>
 				{CHOICES.map((option, i) => (
 					<Animated.View key={option.value} entering={reduceMotion ? undefined : riseIn(80 + i * 60, 8)}>
 						<Choice

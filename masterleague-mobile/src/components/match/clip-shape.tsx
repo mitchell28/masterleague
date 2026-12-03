@@ -82,6 +82,5 @@ export const SHAPES = {
 	],
 	topNotch: [[35, 0], [65, 0], [60, 13], [40, 13]],
 	bottomNotch: [[40, 87], [60, 87], [65, 100], [35, 100]],
-	dateBadge: [[8, 0], [100, 0], [100, 76], [91, 100], [0, 100], [0, 29]],
 	stepper: [[19, 0], [100, 0], [100, 85], [81, 100], [0, 100], [0, 15]],
 } as const satisfies Record<string, readonly PercentPoint[]>;

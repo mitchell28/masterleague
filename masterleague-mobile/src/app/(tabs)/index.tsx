@@ -1,6 +1,6 @@
 /**
  * Home, in the welcome screen's look: the green scene behind, the logo centred at the top (as on
- * welcome and sign-in) with your initials on the left (they open Settings), your standing as a line of text under it, then
+ * welcome and sign-in), your standing as a line of text under it, then
  * the hero (it shows what's useful right now, see components/home/home-hero.tsx), then
  * the live and upcoming matches. Fixtures come from /api/app/gameweek, your leagues from
  * /api/app/me and each table from /api/app/leagues/[id].
@@ -8,11 +8,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { Avatar } from '@/components/avatar';
 import { HomeHero } from '@/components/home/home-hero';
 import { StandingStrip } from '@/components/home/standing-strip';
 import { SectionHeader } from '@/components/home/section-header';
@@ -22,8 +21,6 @@ import { OfflineBanner } from '@/components/offline-banner';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { AppBackdrop } from '@/components/shaders/app-backdrop';
 import { Skeleton } from '@/components/ui/skeleton';
-import { authClient } from '@/lib/auth-client';
-import { haptics } from '@/lib/haptics';
 import { riseIn } from '@/lib/motion';
 import { refreshIfOnline } from '@/lib/network';
 import { prefetchLeagues, useMe } from '@/lib/queries';
@@ -34,7 +31,6 @@ import { useAppStore } from '@/stores/app';
 const enter = (i: number) => riseIn(70 * i, 10);
 
 export default function Home() {
-	const session = authClient.useSession();
 	const c = useInk();
 	const inviteToken = useAppStore((s) => s.answers.inviteToken);
 	const gw = useGameweekView();
@@ -54,7 +50,14 @@ export default function Home() {
 	const { open, live, predicted, pick } = gw;
 	// Up next: unpredicted first, so the card you need is the one you see.
 	const upNext = [...open].sort((a, b) => Number(!!pick(a.id)) - Number(!!pick(b.id))).slice(0, 2);
-	const refreshing = (gw.query.isRefetching || me.isRefetching) && !gw.query.isLoading;
+	// The spinner answers a pull only. Home refetches on its own as it opens (e.g. straight after
+	// onboarding), and showing the spinner for that put it over the hand-off from the finale.
+	const [pulling, setPulling] = useState(false);
+	const pull = () =>
+		refreshIfOnline(() => {
+			setPulling(true);
+			void Promise.allSettled([gw.query.refetch(), me.refetch()]).finally(() => setPulling(false));
+		});
 
 	return (
 		<View className="flex-1">
@@ -66,37 +69,19 @@ export default function Home() {
 					showsVerticalScrollIndicator={false}
 					refreshControl={
 						<RefreshControl
-							refreshing={refreshing}
-							onRefresh={() =>
-								refreshIfOnline(() => {
-									void gw.query.refetch();
-									void me.refetch();
-								})
-							}
+							refreshing={pulling}
+							onRefresh={pull}
 							tintColor={c.accent}
 						/>
 					}
 				>
-					<Animated.View entering={enter(0)} className="h-12 flex-row items-center justify-between">
-						<Pressable
-							onPress={() => {
-								haptics.tap();
-								router.push('/settings');
-							}}
-							accessibilityRole="button"
-							accessibilityLabel="Your profile and settings"
-							className="active:opacity-70"
-						>
-							<Avatar name={session.data?.user.name} />
-						</Pressable>
+					<Animated.View entering={enter(0)} className="h-12 flex-row items-center justify-center">
 						<Image
 							source={c === ink.light ? require('@/assets/brand/masterleague-light.svg') : require('@/assets/brand/masterleague.svg')}
 							style={{ width: 84, height: 40 }}
 							contentFit="contain"
 							accessibilityLabel="Master League"
 						/>
-						{/* Keeps the logo centred. */}
-						<View className="size-10" />
 					</Animated.View>
 
 					{/* Your standing in the main league, as a line of text under the logo. */}

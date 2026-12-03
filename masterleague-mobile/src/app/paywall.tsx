@@ -12,12 +12,14 @@ import { Bell, Check, Trophy, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 import { ScopedTheme } from 'uniwind';
 
 import { Glass, GLASS_RIM } from '@/components/glass';
+import { StepChapters } from '@/components/onboarding/step-progress';
+import { journeyProgress, PROGRESS_INSET } from '@/constants/onboarding';
 import { GlassBox } from '@/components/home/hero-kit';
 import { NativeButton, NativeIconButton } from '@/components/native-button';
 import { Backdrop } from '@/components/shaders/backdrop';
@@ -52,6 +54,11 @@ function Paywall() {
 	const [plan, setPlan] = useState<PlanKey>('yearly');
 	const markPaywallSeen = useAppStore((s) => s.markPaywallSeen);
 	const hasOnboarded = useAppStore((s) => s.hasOnboarded);
+	const answers = useAppStore((s) => s.answers);
+	const reduceMotion = useReducedMotion();
+	const progress = hasOnboarded
+		? null
+		: journeyProgress('paywall', {}, { hasFirstPick: !!answers.firstPick, leagueChoice: answers.leagueChoice });
 
 	// From Settings, just close. In onboarding it's the last stop before the 'You're in' finale.
 	const finish = () => {
@@ -68,6 +75,12 @@ function Paywall() {
 		<View className="flex-1 bg-black" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
 			<Backdrop />
 			<View className="h-14 flex-row items-center justify-end px-5">
+				{/* In onboarding it's one of the pages, so it carries the progress bar like the rest. */}
+				{progress ? (
+					<View pointerEvents="none" style={{ position: 'absolute', left: PROGRESS_INSET, right: PROGRESS_INSET }}>
+						<StepChapters progress={progress} reduceMotion={reduceMotion} />
+					</View>
+				) : null}
 				<NativeIconButton systemImage="xmark" accessibilityLabel="Close" onPress={finish} fallbackIcon={<X size={18} color={iconColor} />} />
 			</View>
 

@@ -1,6 +1,7 @@
 import type { BetterAuthOptions } from 'better-auth';
 import { admin, emailOTP, organization } from 'better-auth/plugins';
 import { getRequestEvent } from '$app/server';
+import { dev } from '$app/environment';
 import Stripe from 'stripe';
 import { stripe } from '@better-auth/stripe';
 import { expo } from '@better-auth/expo';
@@ -121,7 +122,9 @@ export const betterAuthOptions = {
 
 	// Rate limiting configuration
 	rateLimit: {
-		enabled: true, // Enable in all environments
+		// Off in local dev: every request there comes from 127.0.0.1 and shares one count, so testing
+		// sign-up a few times in a row hit 429s and the OTP never reached the console.
+		enabled: !dev,
 		window: 60, // 1 minute window
 		max: 100, // 100 requests per minute (general)
 		storage: 'database', // Store in database for persistence
@@ -206,6 +209,9 @@ export const betterAuthOptions = {
 					throw new Error('OTP sign-in is disabled. Please use email and password.');
 				}
 
+				// Dev only: the code in the server console, so sign-ups can be tested without the inbox.
+				if (dev) console.log(`🔑 [OTP] ${type} code for ${email}: ${otp}`);
+
 				try {
 					await sendEmail({
 						from: { address: 'noreply@mail.masterleague.app', name: 'Master League' },
@@ -229,7 +235,8 @@ export const betterAuthOptions = {
 					});
 				} catch (error) {
 					console.error(`❌ [OTP] Failed to send email to ${email}:`, error);
-					throw error;
+					// In dev the code is in the console above, so carry on without the email.
+					if (!dev) throw error;
 				}
 			},
 			otpLength: 6,

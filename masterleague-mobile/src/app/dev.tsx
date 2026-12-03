@@ -3,6 +3,8 @@
  *   exp://<host>:<port>/--/dev?action=skip    → mark onboarding done (Home, once signed in)
  *   exp://<host>:<port>/--/dev?action=reset   → replay onboarding from the welcome screen
  *   exp://<host>:<port>/--/dev?action=signin  → sign in as the local test account and open Home
+ *   exp://<host>:<port>/--/dev?action=hof     → open the Hall of Fame
+ *   (in the development build the scheme is masterleague://dev?action=…)
  *
  * `signin` reads EXPO_PUBLIC_DEV_EMAIL / EXPO_PUBLIC_DEV_PASSWORD from `.env.local` (git-ignored),
  * meant for a throwaway account on the local database (`pnpm db:local setup`, `pnpm dev:local`).
@@ -15,7 +17,7 @@ import { authClient, authErrorMessage } from '@/lib/auth-client';
 import { useAppStore } from '@/stores/app';
 
 export default function DevShortcuts() {
-	const { action } = useLocalSearchParams<{ action?: 'skip' | 'reset' | 'signin' }>();
+	const { action } = useLocalSearchParams<{ action?: 'skip' | 'reset' | 'signin' | 'hof' }>();
 	const completeOnboarding = useAppStore((s) => s.completeOnboarding);
 	const resetOnboarding = useAppStore((s) => s.resetOnboarding);
 	const email = process.env.EXPO_PUBLIC_DEV_EMAIL;
@@ -41,5 +43,6 @@ export default function DevShortcuts() {
 	}, [action, email, password, completeOnboarding, resetOnboarding]);
 
 	// This route sits outside the signed-in/onboarding guards, so leave it once the action is done.
+	if (action === 'hof') return <Redirect href="/hall-of-fame" />;
 	return !signingIn || signInFinished ? <Redirect href="/" /> : null;
 }

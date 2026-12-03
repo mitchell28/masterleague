@@ -4,9 +4,10 @@
  *  - The notched angled card from the site, its body real glass (masked to the shape) with a thin
  *    light rim, on the flat light/dark background.
  *  - Top notch: a solid status tab. Mint with black type ("Upcoming", "✓ Predicted", "Locked"),
- *    red for live, neutral for full time and postponed.
+ *    red for live, white with black type for full time and postponed.
  *  - Bottom notch: the points tab. Mint for 1X, purple for 2X, gold for 3X.
- *  - Middle: the angled mint date badge, or the real score once a match is live or finished.
+ *  - Middle: a mint "Kick-off" label over the time and date, or the real score once a match is
+ *    live or finished.
  *  - Each side: crest, short name and the site's solid mint angled steppers with black marks. The
  *    number rolls up or down; unpicked scores stay dim until touched. Read-only cards show your pick.
  */
@@ -53,10 +54,10 @@ const MULTIPLIER: Record<1 | 2 | 3, { text: string; colors: readonly [string, st
 
 const MAX_GOALS = 20;
 
-/** Type colours on the glass, per theme. Tabs, badge and steppers are solid and the same in both. */
+/** Type colours on the glass, per theme. Tabs and steppers are solid and the same in both. */
 const PALETTE = {
-	dark: { ink: '#FFFFFF', muted: '#8E8E93', dim: 'rgba(255,255,255,0.3)', neutralTab: '#3A3A3C', neutralInk: '#FFFFFF' },
-	light: { ink: '#0B0B0D', muted: '#6E6E73', dim: 'rgba(11,11,13,0.25)', neutralTab: '#D1D1D6', neutralInk: '#0B0B0D' },
+	dark: { ink: '#FFFFFF', muted: 'rgba(255,255,255,0.62)', dim: 'rgba(255,255,255,0.3)', neutralTab: '#FFFFFF', neutralInk: '#0B0B0D' },
+	light: { ink: '#0B0B0D', muted: 'rgba(11,11,13,0.55)', dim: 'rgba(11,11,13,0.25)', neutralTab: '#0B0B0D', neutralInk: '#FFFFFF' },
 } as const;
 
 type Palette = (typeof PALETTE)['dark' | 'light'];
@@ -161,20 +162,30 @@ export function MatchCard({ fixture, prediction, onPredictionChange, pending = f
 								</Text>
 							</>
 						) : (
-							<ClipShape layers={[{ points: SHAPES.dateBadge, fill: brand.mint }]} className="px-2.5 pt-1.5 pb-1">
-								<Text className="font-display-regular text-center text-[11px] leading-[13px]" style={{ color: '#000000' }}>
-									{format(fixture.kickoff, 'EEE d MMM')}
-								</Text>
-								<Text className="font-display-regular text-center text-[11px] leading-[13px]" style={{ color: '#000000' }}>
-									{format(fixture.kickoff, 'h:mm a')}
-								</Text>
-							</ClipShape>
+							<Kickoff at={fixture.kickoff} c={c} />
 						)}
 					</View>
 
 					{team('away')}
 				</View>
 			</ClipShape>
+		</View>
+	);
+}
+
+/** Before kick-off, the middle mirrors a result's "Result / 2–0": a mint "Kick-off" label, the time, the date. */
+function Kickoff({ at, c }: { at: Date; c: Palette }) {
+	return (
+		<View className="items-center">
+			<Text className="font-body-semibold text-[10px] tracking-[0.6px] uppercase" style={{ color: brand.mint }}>
+				Kick-off
+			</Text>
+			<Text className="font-display-bold text-[18px] leading-[23px]" style={{ color: c.ink, fontVariant: ['tabular-nums'] }}>
+				{format(at, 'h:mm a')}
+			</Text>
+			<Text className="font-body-medium text-[11px]" style={{ color: c.ink }}>
+				{format(at, 'EEE d MMM')}
+			</Text>
 		</View>
 	);
 }

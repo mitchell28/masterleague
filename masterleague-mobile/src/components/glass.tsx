@@ -11,9 +11,10 @@ import { useUniwind } from 'uniwind';
 /** The light catching a glass card's edge, per theme. */
 export const GLASS_RIM = { light: 'rgba(255,255,255,0.9)', dark: 'rgba(255,255,255,0.22)' } as const;
 
-export function Glass({ radius = 0 }: { radius?: number }) {
+/** `scheme` pins the material (e.g. dark glass behind white type on a light page); it follows the app theme otherwise. */
+export function Glass({ radius = 0, scheme: pinned }: { radius?: number; scheme?: 'light' | 'dark' }) {
 	const { theme } = useUniwind();
-	const scheme = theme === 'light' ? 'light' : 'dark';
+	const scheme = pinned ?? (theme === 'light' ? 'light' : 'dark');
 	const style = [StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' as const }];
 	return isLiquidGlassAvailable() ? (
 		<GlassView style={style} glassEffectStyle="regular" colorScheme={scheme} pointerEvents="none" />

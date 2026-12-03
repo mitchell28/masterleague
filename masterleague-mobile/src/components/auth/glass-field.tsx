@@ -14,6 +14,11 @@
  * - Show/hide password has a 44pt touch target and a clear label.
  * - Text scales with Dynamic Type up to 1.3× so it never overflows the box.
  * - Reduce Motion: the label moves without animating.
+ *
+ * iOS autofill (Keychain, Face ID) swaps in its own text and drops the field's colour, so the
+ * password dots came out black on the dark glass. Text that arrives in one go (autofill, paste) flips
+ * the colour between two whites that look the same, which makes React Native apply it to the whole
+ * field again.
  */
 import { Eye, EyeOff } from 'lucide-react-native';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ComponentRef } from 'react';
@@ -52,6 +57,13 @@ export const GlassField = forwardRef<InputRef, Props>(function GlassField(
 	const [focused, setFocused] = useState(false);
 	const [hidden, setHidden] = useState(password);
 	const active = focused || Boolean(value && value.length > 0);
+
+	const [seen, setSeen] = useState(value ?? '');
+	const [repaint, setRepaint] = useState(false);
+	if ((value ?? '') !== seen) {
+		if ((value ?? '').length - seen.length > 1) setRepaint((r) => !r);
+		setSeen(value ?? '');
+	}
 
 	const float = useSharedValue(active ? 1 : 0);
 	useEffect(() => {
@@ -123,7 +135,7 @@ export const GlassField = forwardRef<InputRef, Props>(function GlassField(
 						selectionColor={brand.mint}
 						accessibilityLabel={error ? `${label}, error: ${error}` : label}
 						accessibilityHint={placeholder}
-						style={{ color: '#FFFFFF', fontSize: 18, fontFamily: 'System', fontWeight: '500', paddingTop: 15, height: HEIGHT }}
+						style={{ color: repaint ? '#FFFFFE' : '#FFFFFF', fontSize: 18, fontFamily: 'System', fontWeight: '500', paddingTop: 15, height: HEIGHT }}
 					/>
 				</View>
 				{password ? (

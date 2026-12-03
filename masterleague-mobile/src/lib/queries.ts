@@ -31,6 +31,9 @@ export function useGuestCrowd(fixtureId: string | null, pick: Prediction | null)
 		queryKey: keys.guestCrowd(fixtureId ?? '', pick?.home ?? 0, pick?.away ?? 0),
 		queryFn: () => api<AppCrowd>(`/api/app/fixtures/${encodeURIComponent(fixtureId ?? '')}/crowd?home=${pick?.home}&away=${pick?.away}`),
 		enabled: !!fixtureId && !!pick,
+		// Changing the score after locking in asks again; keep the last answer up meanwhile so the bar
+		// slides to the new numbers instead of emptying out.
+		placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === fixtureId ? previous : undefined),
 	});
 }
 

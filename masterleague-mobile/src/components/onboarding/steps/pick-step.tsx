@@ -5,6 +5,9 @@
  * 'Locked in' on the tap itself, while the save runs behind it. On the same screen the card eases
  * up and the crowd rises in beneath it: how everyone called the match, the bar filling left to
  * right, and how many went your way. The crowd counts your pick, so it loads once the save lands.
+ * The score can still be changed after that: a change goes to the outbox and the autosaver (the same
+ * one Home uses, mounted here because onboarding and the tabs are never up together) sends it, then
+ * the crowd is asked again.
  *
  * If the save can't reach the server, the pick stays locked and goes into the outbox
  * (stores/predictions.ts) for the autosaver to send later. If the match has just closed, or the
@@ -29,7 +32,8 @@ import type { AppCrowd } from '@/lib/api-types';
 import type { MatchFixture, Prediction } from '@/lib/fixtures';
 import { haptics } from '@/lib/haptics';
 import { EASE, riseIn } from '@/lib/motion';
-import { useCrowd, useSavePredictions, writePicksToCache } from '@/lib/queries';
+import { usePredictionAutosave } from '@/lib/autosave';
+import { keys, useCrowd, useSavePredictions, writePicksToCache } from '@/lib/queries';
 import { brand } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
 import { useOnboardingFx } from '@/stores/onboarding';
@@ -57,6 +61,19 @@ export function PickStep() {
 	// would save twice (and roll the football twice). Lock in once at a time.
 	const saving = useRef(false);
 	const queryClient = useQueryClient();
+
+	usePredictionAutosave();
+	// A change after locking in is waiting in the outbox; once it's gone the server has it, so the
+	// crowd (which counts your pick) is fetched again.
+	const unsent = usePredictions((s) => (lockedId ? s.drafts[lockedId] : undefined));
+	const hadUnsent = useRef(false);
+	useEffect(() => {
+		if (unsent) hadUnsent.current = true;
+		else if (hadUnsent.current && lockedId) {
+			hadUnsent.current = false;
+			void queryClient.invalidateQueries({ queryKey: keys.crowd(lockedId) });
+		}
+	}, [unsent, lockedId, queryClient]);
 
 	if (gw.query.isLoading) {
 		return (
@@ -126,7 +143,14 @@ export function PickStep() {
 						fixture={fixture}
 						prediction={score}
 						pending={!locked}
-						onPredictionChange={locked ? undefined : setScore}
+						onPredictionChange={
+							locked
+								? (next) => {
+										setScore(next);
+										usePredictions.getState().set(fixture.id, next);
+									}
+								: setScore
+						}
 					/>
 				</Animated.View>
 				{locked ? (

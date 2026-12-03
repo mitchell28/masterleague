@@ -2,11 +2,13 @@ import { Alert } from 'react-native';
 
 import { authClient } from '@/lib/auth-client';
 import { forgetQueryCache } from '@/lib/query-client';
+import { useAppStore } from '@/stores/app';
 import { usePredictions } from '@/stores/predictions';
 
 /**
  * Ends the session and forgets this player's data on the phone. The root layout's guard then shows
- * the welcome screen. Club, rivals and theme stay: they belong to the phone.
+ * the welcome screen. Club, rivals and theme stay: they belong to the phone. The onboarding answers
+ * that were this player's own (first pick, league choice, invite) go.
  *
  * Doesn't wait for the server: Better Auth's Expo client forgets the session on the phone before it
  * sends the request, so signing out is instant and works with no signal. We wait only for that
@@ -16,6 +18,7 @@ export async function signOut() {
 	const request = authClient.signOut().catch(() => {});
 	await Promise.race([sessionGone(), request]);
 	usePredictions.getState().clear();
+	useAppStore.getState().forgetPlayer();
 	await forgetQueryCache();
 }
 

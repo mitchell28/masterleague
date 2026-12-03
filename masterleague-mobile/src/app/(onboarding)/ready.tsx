@@ -7,11 +7,21 @@
  * onboarding flips the root layout's guard to the tabs.
  * The burst is sized to stay inside its own stage, clear of the headline below.
  */
+import { BlurMask, Canvas, Circle, Group } from '@shopify/react-native-skia';
 import { format } from 'date-fns';
-import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, {
+	Easing,
+	useAnimatedStyle,
+	useDerivedValue,
+	useReducedMotion,
+	useSharedValue,
+	withDelay,
+	withSequence,
+	withTiming,
+	type SharedValue,
+} from 'react-native-reanimated';
 
 import { AnimatedHeadline } from '@/components/animated-headline';
 import { GlowingBall } from '@/components/home/kickoff-card';
@@ -24,6 +34,7 @@ import { EASE, riseIn } from '@/lib/motion';
 import { brand } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
 import { useAppStore } from '@/stores/app';
+import { useOnboardingFx } from '@/stores/onboarding';
 
 /** The ball's fall, from above the screen to the floor. */
 const FALL_MS = 620;
@@ -51,6 +62,7 @@ const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'E
 export default function Ready() {
 	const gw = useGameweekView();
 	const completeOnboarding = useAppStore((s) => s.completeOnboarding);
+	const setLeaving = useOnboardingFx((s) => s.setLeaving);
 	const reduceMotion = useReducedMotion();
 	const { width, height } = useWindowDimensions();
 	const fallY = useSharedValue(reduceMotion ? 0 : -height * 0.6);
@@ -65,6 +77,7 @@ export default function Ready() {
 	const leave = useCallback(() => {
 		if (leaving.current) return;
 		leaving.current = true;
+		setLeaving(true); // The layout's progress bar fades out with everything else.
 		if (reduceMotion) {
 			completeOnboarding();
 			return;
@@ -74,7 +87,9 @@ export default function Ready() {
 		away.set(withTiming(1, { duration: EXIT_MS, easing: Easing.in(Easing.cubic) }));
 		glide.set(withTiming(1, { duration: EXIT_MS * 0.7, easing: EASE }));
 		setTimeout(completeOnboarding, EXIT_MS - 40);
-	}, [completeOnboarding, glide, away, reduceMotion]);
+	}, [completeOnboarding, setLeaving, glide, away, reduceMotion]);
+	// A later run through onboarding (after signing out) starts with the bar showing again.
+	useEffect(() => () => setLeaving(false), [setLeaving]);
 
 	useEffect(() => {
 		const timers: ReturnType<typeof setTimeout>[] = [];
@@ -130,16 +145,15 @@ export default function Ready() {
 			<SafeAreaView className="flex-1" edges={['top', 'bottom']}>
 				<View className="flex-1">
 					<Animated.View style={fade} className="h-14 items-center justify-center">
-						<Image source={require('@/assets/brand/masterleague.svg')} style={LOGO_SIZE} contentFit="contain" accessibilityLabel="Master League" />
+						{/* The onboarding progress bar, now full, sits here (drawn by the layout). */}
+						<View style={LOGO_SIZE} />
 					</Animated.View>
 
 					<View className="flex-1 items-center justify-center pb-16">
 						<View className="items-center justify-center" style={{ width: STAGE, height: STAGE }}>
 							{burst && !reduceMotion ? (
 								<Animated.View style={[fade, { position: 'absolute', alignItems: 'center', justifyContent: 'center', inset: 0 }]} pointerEvents="none">
-									<Ring delay={0} />
-									<Ring delay={220} />
-									<Ring delay={440} />
+									<Rings />
 									{Array.from({ length: SPARKS }, (_, i) => (
 										<Spark key={i} angle={(i / SPARKS) * Math.PI * 2 + (i % 2 ? 0.12 : 0)} far={i % 2 ? 50 : 62} delay={(i % 3) * 30} />
 									))}
@@ -174,35 +188,44 @@ export default function Ready() {
 	);
 }
 
-/** A mint ring that pushes out from the ball and fades. */
-function Ring({ delay }: { delay: number }) {
+/**
+ * Three mint rings that push out from the ball one after another and fade, each with a soft glow.
+ * Drawn in Skia: a View with a border and a shadow but no fill makes iOS re-trace the shadow's shape
+ * every frame as it scales (the "cannot calculate shadow efficiently" warning), while a blurred
+ * stroke here costs nothing extra.
+ */
+function Rings() {
+	return (
+		<Canvas style={{ position: 'absolute', width: STAGE, height: STAGE }} pointerEvents="none">
+			<RingStroke delay={0} />
+			<RingStroke delay={220} />
+			<RingStroke delay={440} />
+		</Canvas>
+	);
+}
+
+function RingStroke({ delay }: { delay: number }) {
 	const t = useSharedValue(0);
 	useEffect(() => {
 		t.set(withDelay(delay, withTiming(1, { duration: 1300, easing: Easing.out(Easing.cubic) })));
 	}, [delay, t]);
-	const style = useAnimatedStyle(() => ({
-		opacity: t.get() === 0 ? 0 : 0.85 * (1 - t.get()),
-		transform: [{ scale: 0.7 + 1.4 * t.get() }],
-	}));
+	const r = useDerivedValue(() => (RING / 2) * (0.7 + 1.4 * t.get()));
+	const opacity = useDerivedValue(() => (t.get() === 0 ? 0 : 0.85 * (1 - t.get())));
 	return (
-		<Animated.View
-			pointerEvents="none"
-			style={[
-				{
-					position: 'absolute',
-					width: RING,
-					height: RING,
-					borderRadius: RING / 2,
-					borderWidth: 2,
-					borderColor: brand.mint,
-					shadowColor: brand.mint,
-					shadowOpacity: 0.9,
-					shadowRadius: 10,
-					shadowOffset: { width: 0, height: 0 },
-				},
-				style,
-			]}
-		/>
+		<Group opacity={opacity}>
+			<RingCircle r={r} width={4}>
+				<BlurMask blur={6} style="normal" />
+			</RingCircle>
+			<RingCircle r={r} width={2} />
+		</Group>
+	);
+}
+
+function RingCircle({ r, width, children }: { r: SharedValue<number>; width: number; children?: React.ReactNode }) {
+	return (
+		<Circle cx={STAGE / 2} cy={STAGE / 2} r={r} color={brand.mint} style="stroke" strokeWidth={width}>
+			{children}
+		</Circle>
 	);
 }
 

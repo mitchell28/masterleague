@@ -1,7 +1,7 @@
 /**
  * A league's leaderboard, shared by the Leaderboard tab and a league opened from Home: the league's
  * name, chips to switch between your leagues (when you're in more than one), Season / Gameweek,
- * the top three as a fan of glass cards (podium.tsx), then everyone else in one glass card. Each row carries how many
+ * then everyone in one glass card. Each row carries how many
  * places the latest gameweek moved them and what it scored them; your own row is tinted, and if
  * you're below the rows shown it's pinned under the table. From /api/app/leagues/[id].
  */
@@ -13,7 +13,6 @@ import { useUniwind } from 'uniwind';
 
 import { GlassCard } from '@/components/glass-card';
 import { GlassBox } from '@/components/home/hero-kit';
-import { Podium } from '@/components/league/podium';
 import { LoadError, OfflineEmpty, waitingOffline } from '@/components/load-error';
 import { OfflineBanner } from '@/components/offline-banner';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -74,11 +73,15 @@ export function LeagueBoard({ leagueId, leagues = [], onPickLeague, bottomPaddin
 			>
 				<Animated.View entering={riseIn(0, 10)} className="flex-row items-start gap-3">
 					<View className="flex-1 gap-1">
-						<Text className="font-body-semibold text-muted-foreground text-[13px] tracking-[0.6px] uppercase">
+						<Text className="font-body-semibold text-[13px] tracking-[0.6px] text-muted-foreground uppercase">
 							{players !== undefined ? `${players} ${players === 1 ? 'player' : 'players'}` : 'Leaderboard'}
 							{data?.gameweek ? ` · after gameweek ${data.gameweek}` : ''}
 						</Text>
-						<Text accessibilityRole="header" className="font-display-regular text-foreground text-[30px] leading-9 tracking-[-0.2px] uppercase" numberOfLines={2}>
+						<Text
+							accessibilityRole="header"
+							className="font-display-regular text-[30px] leading-9 tracking-[-0.2px] text-foreground uppercase"
+							numberOfLines={2}
+						>
 							{name ?? ' '}
 						</Text>
 					</View>
@@ -122,31 +125,32 @@ export function LeagueBoard({ leagueId, leagues = [], onPickLeague, bottomPaddin
 function Table({ data }: { data: AppLeagueTable }) {
 	const reduceMotion = useReducedMotion();
 	const weekView = data.view === 'week';
-	const podium = data.standings.length >= 3 ? data.standings.slice(0, 3) : [];
-	const rest = data.standings.slice(podium.length);
+	const rows = data.standings;
 	const nobodyScored = weekView && data.standings.every((s) => s.points === 0);
 
 	if (!data.standings.length) {
-		return <Text className="text-muted-foreground py-10 text-center text-[15px]">No one’s on the table yet. Points arrive once the first match is scored.</Text>;
+		return (
+			<Text className="py-10 text-center text-[15px] text-muted-foreground">
+				No one’s on the table yet. Points arrive once the first match is scored.
+			</Text>
+		);
 	}
 
 	return (
 		<View className="gap-4">
 			{nobodyScored ? (
-				<Text className="text-muted-foreground text-center text-[14px]">No points yet in gameweek {data.gameweek}.</Text>
-			) : podium.length ? (
-				<Podium rows={podium} weekView={weekView} gameweek={data.gameweek} />
+				<Text className="text-center text-[14px] text-muted-foreground">No points yet in gameweek {data.gameweek}.</Text>
 			) : null}
 
-			{rest.length || data.me ? (
+			{rows.length || data.me ? (
 				<Animated.View entering={reduceMotion ? undefined : riseIn(160, 12)}>
 					<GlassCard contentClassName="px-2 py-2">
-						{rest.map((row, i) => (
+						{rows.map((row, i) => (
 							<StandingRow key={row.userId} row={row} weekView={weekView} gameweek={data.gameweek} divider={i > 0} />
 						))}
 						{data.me ? (
 							<>
-								<Text className="text-muted-foreground py-1 text-center text-[13px]" accessibilityElementsHidden>
+								<Text className="py-1 text-center text-[13px] text-muted-foreground" accessibilityElementsHidden>
 									···
 								</Text>
 								<StandingRow row={data.me} weekView={weekView} gameweek={data.gameweek} divider={false} />
@@ -157,13 +161,25 @@ function Table({ data }: { data: AppLeagueTable }) {
 			) : null}
 
 			{data.players > data.standings.length ? (
-				<Text className="text-muted-foreground text-center text-[13px]">Showing the top {data.standings.length} of {data.players}</Text>
+				<Text className="text-center text-[13px] text-muted-foreground">
+					Showing the top {data.standings.length} of {data.players}
+				</Text>
 			) : null}
 		</View>
 	);
 }
 
-function StandingRow({ row, weekView, gameweek, divider }: { row: AppStanding; weekView: boolean; gameweek: number | null; divider: boolean }) {
+function StandingRow({
+	row,
+	weekView,
+	gameweek,
+	divider,
+}: {
+	row: AppStanding;
+	weekView: boolean;
+	gameweek: number | null;
+	divider: boolean;
+}) {
 	const c = useInk();
 	const detail = weekView
 		? `${row.exact} exact`
@@ -174,33 +190,42 @@ function StandingRow({ row, weekView, gameweek, divider }: { row: AppStanding; w
 			accessible
 			accessibilityLabel={`${row.isMe ? 'You, ' : ''}${row.name}, position ${row.position}, ${row.points} points, ${detail}${weekView || !gameweek ? '' : `, ${moved}`}`}
 			className="flex-row items-center gap-3 rounded-2xl px-2 py-2.5"
-			style={[row.isMe ? { backgroundColor: c.accentSoft } : undefined, divider && !row.isMe ? { borderTopWidth: 0.5, borderTopColor: c.divider } : undefined]}
+			style={[
+				row.isMe ? { backgroundColor: c.accentSoft } : undefined,
+				divider && !row.isMe ? { borderTopWidth: 0.5, borderTopColor: c.divider } : undefined,
+			]}
 		>
 			<View className="w-8 items-center">
-				<Text className="font-display-bold text-foreground text-[16px] leading-5" style={tabular}>
+				<Text className="font-display-bold text-[16px] leading-5 text-foreground" style={tabular}>
 					{row.position}
 				</Text>
 				{weekView || !gameweek ? null : <Move move={row.move} />}
 			</View>
 			<View className="flex-1 gap-0.5">
-				<Text className={cn('text-[16px]', row.isMe ? 'font-body-semibold text-highlight' : 'font-body-medium text-foreground')} numberOfLines={1}>
+				<Text
+					className={cn('text-[16px]', row.isMe ? 'font-body-semibold text-highlight' : 'font-body-medium text-foreground')}
+					numberOfLines={1}
+				>
 					{row.isMe ? `${row.name} (you)` : row.name}
 				</Text>
-				<Text className="text-muted-foreground text-[12px]" numberOfLines={1}>
+				<Text className="text-[12px] text-muted-foreground" numberOfLines={1}>
 					{detail}
 				</Text>
 			</View>
-			<Text className="font-display-bold text-foreground text-[18px]" style={tabular}>
+			<Text className="font-display-bold text-[18px] text-foreground" style={tabular}>
 				{row.points}
 			</Text>
 		</View>
 	);
 }
 
-/** Places moved in the latest gameweek: a mint chevron up, a red one down, a dash for none. */
+/**
+ * Places moved in the latest gameweek: a mint chevron up, a red one down. No change shows nothing,
+ * but keeps the line's height so every position number sits at the same height down the table.
+ */
 function Move({ move }: { move: number }) {
 	const c = useInk();
-	if (move === 0) return <Text className="text-[11px] leading-[14px]" style={{ color: c.faint }}>–</Text>;
+	if (move === 0) return <View style={{ height: 14 }} />;
 	const up = move > 0;
 	const color = up ? c.accent : c.danger;
 	const Icon = up ? ChevronUp : ChevronDown;
@@ -247,13 +272,24 @@ function LeagueChips({ leagues, selected, onPick }: { leagues: AppLeague[]; sele
 }
 
 /** Two-way switch on glass; the solid pill slides to the chosen side. */
-function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
+function Segmented<T extends string>({
+	options,
+	value,
+	onChange,
+}: {
+	options: { value: T; label: string }[];
+	value: T;
+	onChange: (value: T) => void;
+}) {
 	const c = useInk();
 	const { theme } = useUniwind();
 	const reduceMotion = useReducedMotion();
 	const solidInk = theme === 'light' ? '#FFFFFF' : '#0B0B0D';
 	const [width, setWidth] = useState(0);
-	const index = Math.max(0, options.findIndex((o) => o.value === value));
+	const index = Math.max(
+		0,
+		options.findIndex((o) => o.value === value)
+	);
 	const x = useSharedValue(0);
 	const segment = width / options.length;
 	useEffect(() => {
@@ -264,7 +300,13 @@ function Segmented<T extends string>({ options, value, onChange }: { options: { 
 	return (
 		<GlassBox radius={999} className="p-1">
 			<View className="h-9 flex-row" accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-				{width ? <Animated.View pointerEvents="none" className="absolute inset-y-0 left-0 rounded-full" style={[{ width: segment, backgroundColor: c.text }, pill]} /> : null}
+				{width ? (
+					<Animated.View
+						pointerEvents="none"
+						className="absolute inset-y-0 left-0 rounded-full"
+						style={[{ width: segment, backgroundColor: c.text }, pill]}
+					/>
+				) : null}
 				{options.map((o) => {
 					const on = o.value === value;
 					return (
@@ -289,4 +331,3 @@ function Segmented<T extends string>({ options, value, onChange }: { options: { 
 		</GlassBox>
 	);
 }
-

@@ -29,15 +29,18 @@ type AppState = {
 	theme: ThemePreference;
 	hasOnboarded: boolean;
 	hasSeenPaywall: boolean;
-	/** The Hall of Fame plays its opening only the first time it's opened. */
-	hasSeenHallOfFame: boolean;
 	answers: OnboardingAnswers;
 	setTheme: (theme: ThemePreference) => void;
 	setAnswer: <K extends keyof OnboardingAnswers>(key: K, value: OnboardingAnswers[K]) => void;
 	completeOnboarding: () => void;
 	markPaywallSeen: () => void;
-	markHallOfFameSeen: () => void;
 	resetOnboarding: () => void;
+	/**
+	 * On sign-out: drops what one player chose (their first pick, league choice and invite), so
+	 * the next person on this phone starts from the original welcome screen and nothing of theirs
+	 * is carried into another account. Club, rivals, reminders and theme belong to the phone.
+	 */
+	forgetPlayer: () => void;
 };
 
 const emptyAnswers: OnboardingAnswers = {
@@ -56,14 +59,16 @@ export const useAppStore = create<AppState>()(
 			theme: 'system',
 			hasOnboarded: false,
 			hasSeenPaywall: false,
-			hasSeenHallOfFame: false,
 			answers: emptyAnswers,
 			setTheme: (theme) => set({ theme }),
 			setAnswer: (key, value) => set((s) => ({ answers: { ...s.answers, [key]: value } })),
-			completeOnboarding: () => set({ hasOnboarded: true }),
+			// The first pick has been carried over to the account by now; holding on to it would only
+			// hand it to whoever signs in next.
+			completeOnboarding: () => set((s) => ({ hasOnboarded: true, answers: { ...s.answers, firstPick: null } })),
 			markPaywallSeen: () => set({ hasSeenPaywall: true }),
-			markHallOfFameSeen: () => set({ hasSeenHallOfFame: true }),
-			resetOnboarding: () => set({ hasOnboarded: false, hasSeenPaywall: false, hasSeenHallOfFame: false, answers: emptyAnswers }),
+			resetOnboarding: () => set({ hasOnboarded: false, hasSeenPaywall: false, answers: emptyAnswers }),
+			forgetPlayer: () =>
+				set((s) => ({ answers: { ...s.answers, firstPick: null, leagueChoice: null, inviteToken: null } })),
 		}),
 		{
 			name: 'masterleague-app',
@@ -73,11 +78,10 @@ export const useAppStore = create<AppState>()(
 				const saved = (persisted ?? {}) as Partial<AppState>;
 				return { ...current, ...saved, answers: { ...emptyAnswers, ...saved.answers } };
 			},
-			partialize: ({ theme, hasOnboarded, hasSeenPaywall, hasSeenHallOfFame, answers }) => ({
+			partialize: ({ theme, hasOnboarded, hasSeenPaywall, answers }) => ({
 				theme,
 				hasOnboarded,
 				hasSeenPaywall,
-				hasSeenHallOfFame,
 				answers,
 			}),
 		}

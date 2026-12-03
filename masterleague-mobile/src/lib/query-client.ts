@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 
 import { ApiError } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
+import { useAppStore } from '@/stores/app';
 import { usePredictions } from '@/stores/predictions';
 
 /** How long a saved copy of the server's data is worth showing when the app opens offline. */
@@ -17,6 +18,7 @@ export const queryClient = new QueryClient({
 			if (error instanceof ApiError && error.status === 401) {
 				void authClient.signOut().then(() => {
 					usePredictions.getState().clear();
+					useAppStore.getState().forgetPlayer();
 					return forgetQueryCache();
 				});
 			}
