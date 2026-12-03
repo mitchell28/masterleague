@@ -13,8 +13,9 @@ import { useFocusEffect } from 'expo-router';
 import { useUniwind } from 'uniwind';
 
 import { SectionHeader } from '@/components/home/section-header';
-import { LoadError } from '@/components/load-error';
+import { LoadError, OfflineEmpty, waitingOffline } from '@/components/load-error';
 import { MatchCard, MATCH_CARD_HEIGHT } from '@/components/match/match-card';
+import { OfflineBanner } from '@/components/offline-banner';
 import { StepProgress } from '@/components/onboarding/step-progress';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { AppBackdrop } from '@/components/shaders/app-backdrop';
@@ -22,9 +23,19 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import type { MatchFixture } from '@/lib/fixtures';
 import { riseIn } from '@/lib/motion';
+import { refreshIfOnline } from '@/lib/network';
 import { brand } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
-import { usePredictions } from '@/stores/predictions';
+import { usePredictions, type SaveStatus } from '@/stores/predictions';
+
+/** Under the list: where your picks are. */
+const SAVE_LINE: Record<SaveStatus, string> = {
+	idle: 'Picks save automatically.',
+	saved: 'Picks save automatically.',
+	saving: 'Saving…',
+	queued: 'Saved on your phone. They’ll send when you’re back online.',
+	error: 'Some picks didn’t save yet. We’ll try again when you change one or reopen the app.',
+};
 
 type Group = { key: string; title: string; live: boolean; detail?: string; fixtures: MatchFixture[] };
 
@@ -95,13 +106,14 @@ export default function Predict() {
 		<View className="flex-1">
 			<AppBackdrop />
 			<SafeAreaView className="flex-1" edges={['top']}>
+				<OfflineBanner updatedAt={gw.query.dataUpdatedAt || undefined} />
 				<ScrollView
 					contentContainerClassName="gap-7 px-5 pt-4 pb-36"
 					showsVerticalScrollIndicator={false}
 					refreshControl={
 						<RefreshControl
 							refreshing={gw.query.isRefetching && !gw.query.isLoading}
-							onRefresh={() => void gw.query.refetch().then(() => setRefreshes((n) => n + 1))}
+							onRefresh={() => refreshIfOnline(() => void gw.query.refetch().then(() => setRefreshes((n) => n + 1)))}
 							tintColor={light ? brand.navy : brand.mint}
 						/>
 					}
@@ -131,7 +143,9 @@ export default function Predict() {
 						) : null}
 					</Animated.View>
 
-					{gw.query.isError ? (
+					{waitingOffline(gw.query) ? (
+						<OfflineEmpty />
+					) : gw.query.isError ? (
 						<LoadError message={gw.query.error.message} onRetry={() => void gw.query.refetch()} />
 					) : gw.query.isLoading ? (
 						<View className="gap-5" accessibilityLabel="Loading fixtures">
@@ -167,7 +181,7 @@ export default function Predict() {
 
 					{open.length ? (
 						<Text className="text-muted-foreground pt-2 text-center text-[13px]">
-							{saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Some picks didn’t save yet. Change one to retry.' : 'Picks save automatically.'}
+							{SAVE_LINE[saveStatus]}
 							{gw.lockMinutes ? ` Each match locks ${gw.lockMinutes} minutes before kick-off.` : ''}
 						</Text>
 					) : null}

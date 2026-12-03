@@ -117,6 +117,20 @@ export default function AccountScreen() {
 		() => haptics.warning()
 	);
 
+	// A second tap can reach JS before the button re-renders as disabled (or before the native
+	// SwiftUI button hears about it), and sign-up would then send the account twice: the second
+	// answer, "already exists", would show over a successful sign-up. Send each submit once.
+	const submitting = useRef(false);
+	const submitOnce = async () => {
+		if (submitting.current) return;
+		submitting.current = true;
+		try {
+			await submit();
+		} finally {
+			submitting.current = false;
+		}
+	};
+
 	const switchMode = () => {
 		haptics.tap();
 		clearErrors();
@@ -239,7 +253,7 @@ export default function AccountScreen() {
 										autoComplete={signUp ? 'new-password' : 'current-password'}
 										textContentType={signUp ? 'newPassword' : 'password'}
 										returnKeyType="go"
-										onSubmitEditing={() => void submit()}
+										onSubmitEditing={() => void submitOnce()}
 										value={field.value}
 										onChangeText={field.onChange}
 										onBlur={field.onBlur}
@@ -272,7 +286,7 @@ export default function AccountScreen() {
 								scheme="dark"
 								label={formState.isSubmitting ? (signUp ? 'Creating account…' : 'Signing in…') : signUp ? 'Create account' : 'Sign in'}
 								disabled={formState.isSubmitting}
-								onPress={() => void submit()}
+								onPress={() => void submitOnce()}
 							/>
 
 							<View className="flex-row items-center gap-3" accessibilityElementsHidden>

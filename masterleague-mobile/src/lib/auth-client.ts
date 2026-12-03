@@ -65,6 +65,11 @@ export type AuthErrorCode =
 	| 'INVALID_OTP'
 	| 'OTP_EXPIRED'
 	| 'TOO_MANY_ATTEMPTS'
+	| 'VALIDATION_ERROR'
+	| 'PASSWORD_TOO_SHORT'
+	| 'PASSWORD_TOO_LONG'
+	| 'INVALID_EMAIL'
+	| 'INVALID_NAME'
 	| 'NETWORK_ERROR';
 
 /** One friendly sentence for any auth failure; falls back to the server's own message. */
@@ -85,6 +90,20 @@ export function authErrorMessage(error: { code?: string; message?: string; statu
 			return 'Too many wrong codes. Send a new one.';
 		case 'NETWORK_ERROR':
 			return NETWORK_ERROR_MESSAGE;
+		case 'INVALID_EMAIL':
+			return 'Please enter a valid email address.';
+		case 'PASSWORD_TOO_SHORT':
+			return 'Password must be at least 8 characters.';
+		case 'PASSWORD_TOO_LONG':
+			return 'That password is too long. Try a shorter one.';
+		case 'INVALID_NAME':
+			// The server takes 1–100 characters for the whole name, after trimming.
+			return 'Your name needs to be between 1 and 100 characters.';
+		case 'EMAIL_NOT_VERIFIED':
+			return 'Your email isn’t verified yet. Enter the code we emailed you.';
+		case 'VALIDATION_ERROR':
+			// Better Auth prefixes each field, e.g. "[body.email] Invalid email address"; show only the words.
+			return error.message?.replace(/\[[^\]]*\]\s*/g, '').trim() || 'Something went wrong. Please try again.';
 		default:
 			return error.message || 'Something went wrong. Please try again.';
 	}

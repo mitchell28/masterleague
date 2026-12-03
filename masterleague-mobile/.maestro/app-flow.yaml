@@ -1,0 +1,71 @@
+# Signed-in app: profile button, Settings rows, the Pro paywall from Settings, reminders, and
+# autosaving a pick on Predict. Run after auth-validation.yaml (which leaves you signed in).
+# Run: maestro test .maestro/app-flow.yaml -e APP=exp://127.0.0.1:8084
+appId: host.exp.Exponent
+name: Settings, paywall and predictions
+---
+- openLink: ${APP}/--/
+- extendedWaitUntil:
+    visible: Your profile and settings
+    timeout: 30000
+
+# The initials in Home's header open Settings.
+- tapOn: Your profile and settings
+- extendedWaitUntil:
+    visible:
+      id: settings-sign-out
+    timeout: 10000
+- takeScreenshot: app-1-settings
+
+# A league row opens its table, and Back returns.
+- tapOn:
+    id: settings-league-.*
+- extendedWaitUntil:
+    visible: .*position 1.*
+    timeout: 15000
+- tapOn: Back
+- extendedWaitUntil:
+    visible:
+      id: settings-sign-out
+    timeout: 10000
+
+# Pro from Settings: closing it goes back to Settings, not to the onboarding finale.
+- tapOn:
+    id: settings-pro
+- extendedWaitUntil:
+    visible: (?i)run your own league
+    timeout: 10000
+- tapOn: Maybe later
+- extendedWaitUntil:
+    visible:
+      id: settings-sign-out
+    timeout: 10000
+- assertNotVisible: (?i)you.re in
+
+# Reminders: switching on asks iOS for permission (allow it if asked).
+- tapOn:
+    id: settings-reminders
+- runFlow:
+    when:
+      visible: Allow
+    commands:
+      - tapOn: Allow
+- takeScreenshot: app-2-reminders
+
+# Predict: a score change saves on its own, with no Save button.
+- tapOn: Predict
+- extendedWaitUntil:
+    visible: (?i)gameweek.*
+    timeout: 15000
+- runFlow:
+    when:
+      visible: More .* goals
+    commands:
+      - tapOn:
+          text: More .* goals
+          index: 0
+      - extendedWaitUntil:
+          visible: Picks save automatically.
+          timeout: 15000
+      - assertNotVisible: .*didn.t save.*
+      - takeScreenshot: app-3-autosaved

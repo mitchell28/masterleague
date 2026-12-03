@@ -10,14 +10,16 @@ import Animated from 'react-native-reanimated';
 import { useUniwind } from 'uniwind';
 
 import { GlassCard } from '@/components/glass-card';
-import { LoadError } from '@/components/load-error';
+import { LoadError, OfflineEmpty, waitingOffline } from '@/components/load-error';
 import { NativeIconButton } from '@/components/native-button';
+import { OfflineBanner } from '@/components/offline-banner';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { AppBackdrop } from '@/components/shaders/app-backdrop';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import type { AppStanding } from '@/lib/api-types';
 import { riseIn } from '@/lib/motion';
+import { refreshIfOnline } from '@/lib/network';
 import { useLeague } from '@/lib/queries';
 import { brand } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -41,13 +43,14 @@ export default function LeagueScreen() {
 						fallbackIcon={<ChevronLeft size={22} color={light ? brand.navy : brand.chalk} />}
 					/>
 				</View>
+				<OfflineBanner updatedAt={league.dataUpdatedAt || undefined} />
 				<ScrollView
 					contentContainerClassName="gap-5 px-5 pt-2 pb-16"
 					showsVerticalScrollIndicator={false}
 					refreshControl={
 						<RefreshControl
 							refreshing={league.isRefetching && !league.isLoading}
-							onRefresh={() => void league.refetch()}
+							onRefresh={() => refreshIfOnline(() => void league.refetch())}
 							tintColor={light ? brand.navy : brand.mint}
 						/>
 					}
@@ -61,7 +64,9 @@ export default function LeagueScreen() {
 						</Text>
 					</Animated.View>
 
-					{league.isError ? (
+					{waitingOffline(league) ? (
+						<OfflineEmpty />
+					) : league.isError ? (
 						<LoadError message={league.error.message} onRetry={() => void league.refetch()} />
 					) : league.isLoading || !data ? (
 						<Skeleton className="h-80 rounded-[28px]" />

@@ -7,7 +7,7 @@ import { Text } from '@/components/ui/text';
 import type { AppLeague } from '@/lib/api-types';
 import { authClient } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
-import { signOut } from '@/lib/sign-out';
+import { confirmSignOut } from '@/lib/sign-out';
 import { useAppStore } from '@/stores/app';
 
 function Heading({ children }: { children: string }) {
@@ -52,7 +52,7 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 					size="pill"
 					onPress={() => {
 						haptics.press();
-						void signOut();
+						confirmSignOut();
 					}}
 				>
 					<Text>Sign out</Text>

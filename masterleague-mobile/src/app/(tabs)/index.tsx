@@ -7,7 +7,8 @@
  */
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -15,15 +16,17 @@ import { Avatar } from '@/components/avatar';
 import { HomeHero } from '@/components/home/home-hero';
 import { StandingStrip } from '@/components/home/standing-strip';
 import { SectionHeader } from '@/components/home/section-header';
-import { LoadError } from '@/components/load-error';
+import { LoadError, OfflineEmpty, waitingOffline } from '@/components/load-error';
 import { MatchCard, MATCH_CARD_HEIGHT } from '@/components/match/match-card';
+import { OfflineBanner } from '@/components/offline-banner';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { AppBackdrop } from '@/components/shaders/app-backdrop';
 import { Skeleton } from '@/components/ui/skeleton';
 import { authClient } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
 import { riseIn } from '@/lib/motion';
-import { useMe } from '@/lib/queries';
+import { refreshIfOnline } from '@/lib/network';
+import { prefetchLeagues, useMe } from '@/lib/queries';
 import { brand } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
 import { useAppStore } from '@/stores/app';
@@ -36,6 +39,12 @@ export default function Home() {
 	const gw = useGameweekView();
 	const me = useMe();
 	const main = me.data?.leagues.find((l) => l.isMain) ?? me.data?.leagues[0];
+	// Load every league table now, so opening one is instant (and still works offline later).
+	const queryClient = useQueryClient();
+	const leagueIds = me.data?.leagues.map((l) => l.id).join(',') ?? '';
+	useEffect(() => {
+		if (leagueIds) prefetchLeagues(queryClient, leagueIds.split(','));
+	}, [queryClient, leagueIds]);
 	const pointsById = useMemo(
 		() => Object.fromEntries((gw.query.data?.fixtures ?? []).map((f) => [f.id, f.prediction?.points ?? null])),
 		[gw.query.data]
@@ -50,16 +59,19 @@ export default function Home() {
 		<View className="flex-1">
 			<AppBackdrop />
 			<SafeAreaView className="flex-1" edges={['top']}>
+				<OfflineBanner updatedAt={gw.query.dataUpdatedAt || undefined} />
 				<ScrollView
 					contentContainerClassName="gap-7 px-5 pt-2 pb-36"
 					showsVerticalScrollIndicator={false}
 					refreshControl={
 						<RefreshControl
 							refreshing={refreshing}
-							onRefresh={() => {
-								void gw.query.refetch();
-								void me.refetch();
-							}}
+							onRefresh={() =>
+								refreshIfOnline(() => {
+									void gw.query.refetch();
+									void me.refetch();
+								})
+							}
 							tintColor={brand.mint}
 						/>
 					}
@@ -91,7 +103,9 @@ export default function Home() {
 					) : null}
 
 					<View>
-						{gw.query.isError ? (
+						{waitingOffline(gw.query) ? (
+							<OfflineEmpty />
+						) : gw.query.isError ? (
 							<LoadError message={gw.query.error.message} onRetry={() => void gw.query.refetch()} />
 						) : gw.query.isLoading ? (
 							<Skeleton className="h-64 rounded-[28px]" />

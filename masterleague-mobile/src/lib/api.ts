@@ -8,7 +8,9 @@ import { API_URL, authClient } from '@/lib/auth-client';
 export class ApiError extends Error {
 	constructor(
 		readonly status: number,
-		message: string
+		message: string,
+		/** Matches the server named in the error (PUT /predictions: unknown 404 or closed 409), if any. */
+		readonly fixtureIds: string[] = []
 	) {
 		super(message);
 		this.name = 'ApiError';
@@ -34,8 +36,9 @@ export async function api<T>(path: `/api/app/${string}`, init: RequestInit = {})
 	}
 
 	if (!response.ok) {
-		const body = (await response.json().catch(() => null)) as { message?: string } | null;
-		throw new ApiError(response.status, body?.message ?? 'Something went wrong. Please try again.');
+		const body = (await response.json().catch(() => null)) as { message?: string; fixtureIds?: unknown } | null;
+		const fixtureIds = Array.isArray(body?.fixtureIds) ? body.fixtureIds.filter((id): id is string => typeof id === 'string') : [];
+		throw new ApiError(response.status, body?.message ?? 'Something went wrong. Please try again.', fixtureIds);
 	}
 	return (await response.json()) as T;
 }

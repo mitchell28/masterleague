@@ -1,0 +1,126 @@
+# Sign-up and sign-in validation, end to end in Expo Go against a local server.
+# Run: maestro test .maestro/auth-validation.yaml -e APP=exp://127.0.0.1:8084 -e EMAIL=... -e PASSWORD=...
+appId: host.exp.Exponent
+name: Auth validation
+---
+# Start signed out (sign out first if a session is still there), on the welcome screen.
+- openLink: ${APP}/--/settings
+- extendedWaitUntil:
+    visible: (?i)(settings|get started)
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: settings-sign-out
+    commands:
+      - tapOn:
+          id: settings-sign-out
+- openLink: ${APP}/--/welcome
+- extendedWaitUntil:
+    visible: Get started
+    timeout: 15000
+
+# Sign up: empty submit shows every field's error.
+- tapOn: Get started
+- extendedWaitUntil:
+    visible: (?i)create your account
+    timeout: 10000
+- tapOn: Create account
+- assertVisible: First name must be at least 2 characters
+- assertVisible: Last name must be at least 2 characters
+- assertVisible: Please enter a valid email address
+- assertVisible: Password must be at least 8 characters
+
+# Too-short and malformed values still fail; whitespace-only names count as empty.
+- tapOn: 'First name(, error:.*)?'
+- inputText: A
+- tapOn: 'Last name(, error:.*)?'
+- inputText: '   '
+- tapOn: 'Email(, error:.*)?'
+- inputText: not-an-email
+- tapOn: 'Password(, error:.*)?'
+- inputText: short12
+# Tapping outside the fields dismisses the keyboard.
+- tapOn: (?i)create your account
+- tapOn: Create account
+- assertVisible: First name must be at least 2 characters
+- assertVisible: Last name must be at least 2 characters
+- assertVisible: Please enter a valid email address
+- assertVisible: Password must be at least 8 characters
+
+# Signing up with an email that already has an account shows the server's message.
+- tapOn: 'First name(, error:.*)?'
+- eraseText: 5
+- inputText: Test
+- tapOn: 'Last name(, error:.*)?'
+- eraseText: 5
+- inputText: Player
+- tapOn: 'Email(, error:.*)?'
+- eraseText: 20
+- inputText: ${EMAIL}
+- tapOn: 'Password(, error:.*)?'
+- eraseText: 10
+- inputText: ${PASSWORD}
+# Tapping outside the fields dismisses the keyboard.
+- tapOn: (?i)create your account
+- tapOn: Create account
+# By design the server doesn't say whether an email already has an account (requireEmailVerification
+# hides it), so the app moves on to the code screen either way.
+- extendedWaitUntil:
+    visible: (?i)check your email
+    timeout: 15000
+
+# Code screen: a short code is refused before calling the server; letters can't be typed; a wrong
+# code shows the server's message.
+- tapOn: 'Code(, error:.*)?'
+- inputText: '123'
+- tapOn: (?i)check your email
+- tapOn: Verify email
+- assertVisible: Enter the 6-digit code from the email.
+- tapOn: 'Code(, error:.*)?'
+- eraseText: 6
+- inputText: 'abc'
+- assertNotVisible: abc
+- inputText: '000000'
+- tapOn: (?i)check your email
+- tapOn: Verify email
+- extendedWaitUntil:
+    visible: That code isn.t right.*
+    timeout: 15000
+- takeScreenshot: auth-1-wrong-code
+
+# Sign in: wrong password is refused with a clear message.
+# Back from the code screen goes to welcome (the sign-up form was replaced by the code screen).
+- tapOn: Back
+- extendedWaitUntil:
+    visible: I already have an account
+    timeout: 10000
+- tapOn: I already have an account
+- extendedWaitUntil:
+    visible: (?i)sign in to your account
+    timeout: 10000
+- tapOn: 'Email(, error:.*)?'
+- inputText: ${EMAIL}
+- tapOn: 'Password(, error:.*)?'
+- inputText: wrong-password-123
+- tapOn: (?i)sign in to your account
+- tapOn:
+    text: Sign in
+    index: 0
+- extendedWaitUntil:
+    visible: That email and password don.t match.*
+    timeout: 15000
+- takeScreenshot: auth-2-wrong-password
+
+# The right password gets in.
+- tapOn: 'Password(, error:.*)?'
+- eraseText: 20
+- inputText: ${PASSWORD}
+- tapOn: (?i)sign in to your account
+- tapOn:
+    text: Sign in
+    index: 0
+- extendedWaitUntil:
+    visible: (?i)(call your.*|your profile and settings)
+    timeout: 20000
+- takeScreenshot: auth-3-signed-in

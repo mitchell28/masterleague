@@ -28,7 +28,7 @@ import type { AppLeague } from '@/lib/api-types';
 import { authClient } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
 import { planDeadlineReminder } from '@/lib/reminders';
-import { signOut } from '@/lib/sign-out';
+import { confirmSignOut } from '@/lib/sign-out';
 import { brand } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
 import { useAppStore } from '@/stores/app';
@@ -142,7 +142,7 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 						role="destructive"
 						onPress={() => {
 							haptics.press();
-							void signOut();
+							confirmSignOut();
 						}}
 					>
 						<HStack spacing={12}>

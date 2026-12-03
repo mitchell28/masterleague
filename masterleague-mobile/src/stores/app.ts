@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { usePredictions } from '@/stores/predictions';
+
 
 export type OnboardingAnswers = {
 	clubId: string | null;
@@ -53,10 +55,18 @@ export const useAppStore = create<AppState>()(
 	)
 );
 
-/** True once the persisted state has loaded, so the first screen shown is the right one. */
+const persisted = [useAppStore, usePredictions] as const;
+
+const onHydrated = (onChange: () => void) => {
+	const unsubscribe = persisted.map((store) => store.persist.onFinishHydration(onChange));
+	return () => unsubscribe.forEach((off) => off());
+};
+const allHydrated = () => persisted.every((store) => store.persist.hasHydrated());
+
+/**
+ * True once every persisted store has loaded: the saved answers, so the first screen shown is the
+ * right one, and the unsent picks, so the autosaver never runs on an empty outbox.
+ */
 export function useStoreHydrated(): boolean {
-	return useSyncExternalStore(
-		(onChange) => useAppStore.persist.onFinishHydration(onChange),
-		() => useAppStore.persist.hasHydrated()
-	);
+	return useSyncExternalStore(onHydrated, allHydrated);
 }

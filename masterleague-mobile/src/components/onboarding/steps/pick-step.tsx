@@ -1,12 +1,18 @@
 /**
  * Onboarding step 1: call your first real score. The next match that's still open, on the app's
  * own match card. Setting the score shows what it would earn ("If it ends 2–1, you get +9"); 'Lock
- * in my pick' saves it, flips the card's tab to ✓ Predicted, rolls the football and replays the
- * headline as 'Locked in'. On the same screen the card eases up and the crowd rises in beneath it:
- * how everyone called the match, the bar filling left to right, and how many went your way.
+ * in my pick' flips the card's tab to ✓ Predicted, rolls the football and replays the headline as
+ * 'Locked in' on the tap itself, while the save runs behind it. On the same screen the card eases
+ * up and the crowd rises in beneath it: how everyone called the match, the bar filling left to
+ * right, and how many went your way. The crowd counts your pick, so it loads once the save lands.
+ *
+ * If the save can't reach the server, the pick stays locked and goes into the outbox
+ * (stores/predictions.ts) for the autosaver to send later. If the match has just closed, or the
+ * server refuses it, the lock is undone and the player is told.
  */
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { toast } from 'sonner-native';
@@ -18,14 +24,16 @@ import { OnboardingShell } from '@/components/onboarding/onboarding-shell';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { STEP_COPY } from '@/constants/onboarding';
+import { ApiError } from '@/lib/api';
 import type { AppCrowd } from '@/lib/api-types';
 import type { MatchFixture, Prediction } from '@/lib/fixtures';
 import { haptics } from '@/lib/haptics';
 import { EASE, riseIn } from '@/lib/motion';
-import { useCrowd, useSavePredictions } from '@/lib/queries';
+import { useCrowd, useSavePredictions, writePicksToCache } from '@/lib/queries';
 import { brand } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
 import { useOnboardingFx } from '@/stores/onboarding';
+import { usePredictions } from '@/stores/predictions';
 
 const toReminders = () => router.push({ pathname: '/[step]', params: { step: 'reminders' } });
 
@@ -41,8 +49,14 @@ export function PickStep() {
 	// A returning player (or a replay) already has a pick here: start from it, not 0–0.
 	const score = edited ?? (fixture ? gw.pick(fixture.id) : null);
 	const [lockedId, setLockedId] = useState<string | null>(null);
-	const crowd = useCrowd(lockedId);
+	// Where the locked pick is: on the server (the crowd can load), or waiting in the outbox.
+	const [landed, setLanded] = useState<'saved' | 'queued' | null>(null);
+	const crowd = useCrowd(landed === 'saved' ? lockedId : null);
 	const locked = !!fixture && lockedId === fixture.id;
+	// The button turns into Continue only from the next render; a second tap landing before that
+	// would save twice (and roll the football twice). Lock in once at a time.
+	const saving = useRef(false);
+	const queryClient = useQueryClient();
 
 	if (gw.query.isLoading) {
 		return (
@@ -61,15 +75,40 @@ export function PickStep() {
 	}
 
 	const lockIn = async () => {
-		if (!score) return;
+		if (!score || saving.current) return;
+		saving.current = true;
+		const id = fixture.id;
+		const pick = { ...score };
+		// Answer the tap now; the save catches up behind it.
+		haptics.success();
+		roll();
+		setLockedId(id);
+		setLanded(null);
+		await queryClient.cancelQueries({ queryKey: ['gameweek'] });
+		const undo = writePicksToCache(queryClient, { [id]: pick });
+		const queue = () => {
+			usePredictions.getState().set(id, pick);
+			setLanded('queued');
+		};
 		try {
-			await save.mutateAsync({ predictions: [{ fixtureId: fixture.id, ...score }] });
-			haptics.success();
-			roll();
-			setLockedId(fixture.id);
+			if (!onlineManager.isOnline()) return queue();
+			await save.mutateAsync({ predictions: [{ fixtureId: id, ...pick }] });
+			setLanded('saved');
 		} catch (error) {
+			// No signal: keep the lock; the autosaver sends it when the connection is back.
+			if (error instanceof ApiError && error.status === 0) return queue();
+			undo();
+			setLockedId(null);
 			haptics.warning();
+			if (error instanceof ApiError && (error.status === 409 || error.status === 404) && error.fixtureIds.includes(id)) {
+				// The refetch after the save drops it from the open matches; start the next one fresh.
+				setScore(null);
+				toast.error('That match just closed', { description: 'Picks lock before kick-off. Try the next one.' });
+				return;
+			}
 			toast.error('Your pick didn’t save', { description: error instanceof Error ? error.message : 'Please try again.' });
+		} finally {
+			saving.current = false;
 		}
 	};
 
@@ -77,8 +116,8 @@ export function PickStep() {
 	return (
 		<OnboardingShell
 			{...copy}
-			primaryLabel={locked ? 'Continue' : save.isPending ? 'Locking in…' : 'Lock in my pick'}
-			primaryDisabled={!locked && (!score || save.isPending)}
+			primaryLabel={locked ? 'Continue' : 'Lock in my pick'}
+			primaryDisabled={!locked && !score}
 			onPrimary={locked ? toReminders : () => void lockIn()}
 		>
 			<View className="gap-4">
@@ -92,7 +131,7 @@ export function PickStep() {
 				</Animated.View>
 				{locked ? (
 					<Animated.View entering={reduceMotion ? undefined : riseIn(120, 18)}>
-						<CrowdSlab fixture={fixture} pick={score!} crowd={crowd.data} />
+						<CrowdSlab fixture={fixture} pick={score!} crowd={crowd.data} queued={landed === 'queued'} />
 					</Animated.View>
 				) : (
 					<PointsPreview fixture={fixture} score={score} />
@@ -120,10 +159,12 @@ function PointsPreview({ fixture, score }: { fixture: MatchFixture; score: Predi
 }
 
 /** How everyone called the match: a three-way bar that fills in, then how many went your way. */
-function CrowdSlab({ fixture, pick, crowd }: { fixture: MatchFixture; pick: Prediction; crowd: AppCrowd | undefined }) {
+function CrowdSlab({ fixture, pick, crowd, queued }: { fixture: MatchFixture; pick: Prediction; crowd: AppCrowd | undefined; queued: boolean }) {
 	const others = crowd ? crowd.total - 1 : 0;
 	const line = !crowd
-		? ' '
+		? queued
+			? 'Your pick is saved on your phone. The crowd shows up once you’re back online.'
+			: ' '
 		: others <= 0
 			? 'You’re the first to call it. Bold.'
 			: crowd.sameAsYou === 0

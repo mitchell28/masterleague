@@ -1,6 +1,6 @@
-import { json } from '@sveltejs/kit';
+import { error, json } from '@sveltejs/kit';
 import { desc, eq } from 'drizzle-orm';
-import { db, predictions } from '$lib/server/db';
+import { db, fixtures, predictions } from '$lib/server/db';
 import { requireAppUser } from '$lib/server/app-api/guard';
 import { toCrowd, type ScoreCount } from '$lib/server/app-api/crowd';
 import type { RequestHandler } from './$types';
@@ -21,6 +21,12 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		.from(predictions)
 		.where(eq(predictions.fixtureId, params.id))
 		.orderBy(desc(predictions.createdAt));
+
+	// No picks yet is normal; a match that doesn't exist is a 404, like an unknown league.
+	if (!rows.length) {
+		const [fixture] = await db.select({ id: fixtures.id }).from(fixtures).where(eq(fixtures.id, params.id)).limit(1);
+		if (!fixture) error(404, 'Match not found');
+	}
 
 	const latest = new Map<string, { home: number; away: number }>();
 	for (const r of rows) if (!latest.has(r.userId)) latest.set(r.userId, { home: r.home, away: r.away });

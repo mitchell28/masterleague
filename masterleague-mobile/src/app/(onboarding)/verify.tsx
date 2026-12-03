@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { toast } from 'sonner-native';
@@ -86,6 +86,20 @@ export default function VerifyScreen() {
 		else router.dismissAll();
 	};
 
+	// `busy` only changes on the next render, so two taps (or autofill plus a tap) landing before it
+	// would both send the code; the second, for a code the server has just used, would come back
+	// "isn't right" over a good verify. Send each code once.
+	const sending = useRef(false);
+	const verifyOnce = async (otp: string) => {
+		if (sending.current) return;
+		sending.current = true;
+		try {
+			await verify(otp);
+		} finally {
+			sending.current = false;
+		}
+	};
+
 	const resend = async () => {
 		haptics.tap();
 		setError(null);
@@ -142,14 +156,14 @@ export default function VerifyScreen() {
 									const digits = text.replace(/\D/g, '').slice(0, CODE_LENGTH);
 									setCode(digits);
 									if (error) setError(null);
-									if (digits.length === CODE_LENGTH) void verify(digits);
+									if (digits.length === CODE_LENGTH) void verifyOnce(digits);
 								}}
 								error={error ?? undefined}
 							/>
 						</Animated.View>
 
 						<Animated.View entering={riseIn(140, 8)} className="gap-4">
-							<NativeButton scheme="dark" label={busy ? 'Checking…' : 'Verify email'} disabled={busy} onPress={() => void verify(code)} />
+							<NativeButton scheme="dark" label={busy ? 'Checking…' : 'Verify email'} disabled={busy} onPress={() => void verifyOnce(code)} />
 							<NativeButton
 								scheme="dark"
 								variant="link"

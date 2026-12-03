@@ -4,6 +4,7 @@ import { betterAuthOptions } from './betterauth-options';
 import { assignUserToDefaultOrganization } from './organization-utils';
 import { addUserToLeagueTable } from '$lib/server/utils/league-utils';
 import { areSignupsEnabled } from '$lib/server/site-settings';
+import { profileProblem } from './profile-limits';
 
 // Create and export the auth instance with hooks
 export const auth = betterAuth({
@@ -18,6 +19,10 @@ export const auth = betterAuth({
 					code: 'SIGNUPS_CLOSED',
 					message: 'Sign-ups are currently closed. Please try again later.'
 				});
+			}
+			if (ctx.path === '/sign-up/email' || ctx.path === '/update-user') {
+				const problem = profileProblem(ctx.body);
+				if (problem) throw new APIError('BAD_REQUEST', problem);
 			}
 		}),
 

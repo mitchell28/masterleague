@@ -5,20 +5,38 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Toaster } from 'sonner-native';
 import { Uniwind, useUniwind } from 'uniwind';
 
 import { authClient } from '@/lib/auth-client';
-import { queryClient } from '@/lib/query-client';
+import { watchNetwork } from '@/lib/network';
+import { persistQueryCache, queryClient, restoreQueryCache } from '@/lib/query-client';
 import { navTheme } from '@/lib/theme';
 import { useAppStore, useStoreHydrated } from '@/stores/app';
 
 SplashScreen.preventAutoHideAsync();
+watchNetwork();
+// Load last session's data from the phone while the splash is up, then keep saving it.
+const cacheRestored = restoreQueryCache().then(persistQueryCache);
+
+/** True once the saved cache is in the query client, so the first screen opens on real data. */
+function useCacheRestored() {
+	const [restored, setRestored] = useState(false);
+	useEffect(() => {
+		let live = true;
+		void cacheRestored.then(() => live && setRestored(true));
+		return () => {
+			live = false;
+		};
+	}, []);
+	return restored;
+}
 
 export default function RootLayout() {
 	const hydrated = useStoreHydrated();
+	const cacheReady = useCacheRestored();
 	const session = authClient.useSession();
 	const hasOnboarded = useAppStore((s) => s.hasOnboarded);
 	const { theme } = useUniwind();
@@ -34,9 +52,9 @@ export default function RootLayout() {
 	// No cache clearing here: it would cancel the first screen's requests mid-flight and leave it
 	// loading forever. Signing out (lib/sign-out.ts, and the 401 path in query-client.ts) clears it.
 
-	// SF Pro is the system font, so only the saved state and the session (cached in secure-store,
-	// so this is quick offline too) need to load.
-	const ready = hydrated && !session.isPending;
+	// SF Pro is the system font, so only the saved state, the saved query cache and the session
+	// (cached in secure-store, so this is quick offline too) need to load.
+	const ready = hydrated && cacheReady && !session.isPending;
 	useEffect(() => {
 		if (ready) void SplashScreen.hideAsync();
 	}, [ready]);

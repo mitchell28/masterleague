@@ -1,0 +1,78 @@
+/** Signing out is instant and works with no signal; unsent picks get a warning first. */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from 'react-native';
+
+import { authClient } from '@/lib/auth-client';
+import { queryClient } from '@/lib/query-client';
+import { confirmSignOut, signOut } from '@/lib/sign-out';
+import { usePredictions } from '@/stores/predictions';
+
+// A stand-in for Better Auth's Expo client: it drops the session on the phone at once, then (here)
+// never hears back from the server, as with no signal.
+jest.mock('@/lib/auth-client', () => {
+	let session: { data: unknown } = { data: { user: { id: 'u1' } } };
+	const listeners = new Set<() => void>();
+	const atom = {
+		get: () => session,
+		listen: (fn: () => void) => {
+			listeners.add(fn);
+			return () => listeners.delete(fn);
+		},
+	};
+	return {
+		API_URL: 'http://test',
+		authClient: {
+			getCookie: () => '',
+			$store: { atoms: { session: atom } },
+			signOut: jest.fn(() => {
+				queueMicrotask(() => {
+					session = { data: null };
+					listeners.forEach((fn) => fn());
+				});
+				return new Promise(() => {});
+			}),
+			__reset: () => {
+				session = { data: { user: { id: 'u1' } } };
+			},
+		},
+	};
+});
+
+beforeAll(() => usePredictions.persist.rehydrate());
+beforeEach(() => {
+	(authClient as unknown as { __reset: () => void }).__reset();
+	usePredictions.setState({ drafts: {}, status: 'idle' });
+});
+
+test('clears picks and cached data without waiting for the server', async () => {
+	usePredictions.getState().set('f1', { home: 1, away: 0 });
+	queryClient.setQueryData(['me'], { user: { id: 'u1' } });
+	await AsyncStorage.setItem('masterleague-query-cache', 'x');
+
+	await signOut();
+	expect(authClient.signOut).toHaveBeenCalledTimes(1);
+	expect(usePredictions.getState().drafts).toEqual({});
+	expect(queryClient.getQueryData(['me'])).toBeUndefined();
+	expect(await AsyncStorage.getItem('masterleague-query-cache')).toBeNull();
+});
+
+test('with no unsent picks it signs out straight away', async () => {
+	const alert = jest.spyOn(Alert, 'alert');
+	confirmSignOut();
+	expect(alert).not.toHaveBeenCalled();
+	expect(authClient.signOut).toHaveBeenCalledTimes(1);
+});
+
+test('with unsent picks it asks first, and only signs out if you say so', () => {
+	const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+	usePredictions.getState().set('f1', { home: 1, away: 0 });
+	usePredictions.getState().set('f2', { home: 0, away: 0 });
+
+	confirmSignOut();
+	expect(authClient.signOut).not.toHaveBeenCalled();
+	expect(alert).toHaveBeenCalledWith('2 picks haven’t been sent yet', expect.any(String), expect.any(Array));
+
+	const buttons = alert.mock.calls[0]![2]!;
+	buttons.find((b) => b.style === 'destructive')!.onPress!();
+	expect(authClient.signOut).toHaveBeenCalledTimes(1);
+});
