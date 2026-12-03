@@ -23,8 +23,8 @@ import { heroIn, riseIn } from '@/lib/motion';
 
 export default function Welcome() {
 	const session = authClient.useSession();
-	// Signed in but setup unfinished (the app closed mid-way): carry on from the club step.
-	if (session.data) return <Redirect href={{ pathname: '/[step]', params: { step: 'club' } }} />;
+	// Signed in but setup unfinished (just signed up, or the app closed mid-way): the first pick.
+	if (session.data) return <Redirect href={{ pathname: '/[step]', params: { step: 'pick' } }} />;
 
 	return (
 		<View className="flex-1 bg-black">

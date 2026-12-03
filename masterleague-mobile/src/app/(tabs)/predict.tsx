@@ -1,44 +1,59 @@
 /**
- * All fixtures for the gameweek, grouped Live → by day, on the ambient backdrop. The header carries
+ * All fixtures for the gameweek, in the order you need them: matches still to predict first, then
+ * live, then the rest still to be played by day, then results. The header carries
  * the onboarding's glowing progress capsule so "how far am I" reads at a glance and glides as you
- * pick. Cards arrive in a short stagger. Fixtures come from /api/app/gameweek; Save sends only the
- * picks that changed, and the server's own message comes back if a match has locked meanwhile.
+ * pick. Cards arrive in a short stagger. Fixtures come from /api/app/gameweek; picks save on their
+ * own a moment after each change (lib/autosave.ts).
  */
 import { format, isSameDay } from 'date-fns';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
-import { toast } from 'sonner-native';
+import { useFocusEffect } from 'expo-router';
 import { useUniwind } from 'uniwind';
 
 import { SectionHeader } from '@/components/home/section-header';
 import { LoadError } from '@/components/load-error';
 import { MatchCard, MATCH_CARD_HEIGHT } from '@/components/match/match-card';
-import { NativeButton } from '@/components/native-button';
 import { StepProgress } from '@/components/onboarding/step-progress';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { AppBackdrop } from '@/components/shaders/app-backdrop';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import type { MatchFixture } from '@/lib/fixtures';
-import { haptics } from '@/lib/haptics';
 import { riseIn } from '@/lib/motion';
 import { brand } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
+import { usePredictions } from '@/stores/predictions';
 
-type Group = { key: string; title: string; live: boolean; fixtures: MatchFixture[] };
+type Group = { key: string; title: string; live: boolean; detail?: string; fixtures: MatchFixture[] };
 
-function groupFixtures(fixtures: MatchFixture[]): Group[] {
+const byKickoff = (a: MatchFixture, b: MatchFixture) => a.kickoff.getTime() - b.kickoff.getTime();
+
+/**
+ * To predict → Live now → still to be played, by day → Results. `toPredict` is the set of matches
+ * that had no pick when the screen was opened (see below), so a card doesn't jump away mid-edit.
+ */
+function groupFixtures(fixtures: MatchFixture[], toPredict: Set<string>): Group[] {
 	const groups: Group[] = [];
+	const todo = fixtures.filter((f) => f.status === 'TIMED' && f.canPredict && toPredict.has(f.id)).sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime());
+	if (todo.length) groups.push({ key: 'todo', title: 'To predict', live: false, fixtures: todo });
 	const live = fixtures.filter((f) => f.status === 'IN_PLAY');
 	if (live.length) groups.push({ key: 'live', title: 'Live now', live: true, fixtures: live });
-	const rest = fixtures.filter((f) => f.status !== 'IN_PLAY').sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());
-	for (const f of rest) {
+	const upcoming = fixtures.filter((f) => f.status === 'TIMED' && !todo.includes(f)).sort(byKickoff);
+	for (const f of upcoming) {
 		const last = groups.at(-1);
-		if (last && !last.live && isSameDay(last.fixtures[0]!.kickoff, f.kickoff)) last.fixtures.push(f);
-		else groups.push({ key: f.kickoff.toDateString(), title: format(f.kickoff, 'EEEE d MMM'), live: false, fixtures: [f] });
+		if (last && last.key.startsWith('day:') && isSameDay(last.fixtures[0]!.kickoff, f.kickoff)) last.fixtures.push(f);
+		else groups.push({ key: `day:${f.kickoff.toDateString()}`, title: format(f.kickoff, 'EEEE d MMM'), live: false, fixtures: [f] });
 	}
+	const done = fixtures.filter((f) => f.status === 'FINISHED' || f.status === 'POSTPONED').sort(byKickoff);
+	if (done.length) groups.push({ key: 'results', title: 'Results', live: false, fixtures: done });
 	return groups;
+}
+
+/** Beside the 'To predict' heading: how many are still without a score. */
+function todoDetail(left: number) {
+	return left === 0 ? 'All done' : `${left} left`;
 }
 
 /** "Sat 6 – Mon 8 Dec" for the header, from the first and last kick-off. */
@@ -56,22 +71,25 @@ export default function Predict() {
 	const light = theme === 'light';
 	const reduceMotion = useReducedMotion();
 	const gw = useGameweekView();
-	const { fixtures, open, predicted, unsaved, pick } = gw;
-	const groups = useMemo(() => groupFixtures(fixtures), [fixtures]);
+	const { fixtures, open, predicted, pick } = gw;
+	const saveStatus = usePredictions((s) => s.status);
+	const loaded = gw.query.isSuccess;
+
+	// Which matches go in 'To predict': taken each time you open the tab or pull to refresh, not on
+	// every tap, so a card stays where it is while you set its score.
+	const [visits, setVisits] = useState(0);
+	useFocusEffect(useCallback(() => setVisits((n) => n + 1), []));
+	const [refreshes, setRefreshes] = useState(0);
+	const snapshotKey = `${visits}:${gw.week}:${refreshes}`;
+	const [snapshot, setSnapshot] = useState<{ key: string; ids: Set<string> } | null>(null);
+	if (loaded && snapshot?.key !== snapshotKey) {
+		setSnapshot({ key: snapshotKey, ids: new Set(open.filter((f) => !pick(f.id)).map((f) => f.id)) });
+	}
+	const groups = useMemo(() => groupFixtures(fixtures, snapshot?.ids ?? new Set<string>()), [fixtures, snapshot]);
 	// Position of each card in reading order, for a short stagger (capped so long lists don't lag).
 	const position = useMemo(() => new Map(groups.flatMap((g) => g.fixtures).map((f, i) => [f.id, Math.min(i, 6)])), [groups]);
 	const remaining = open.length - predicted;
 
-	const save = async () => {
-		try {
-			const saved = await gw.save();
-			haptics.success();
-			toast.success(saved === 1 ? 'Prediction saved' : `${saved} predictions saved`);
-		} catch (error) {
-			haptics.warning();
-			toast.error('Not saved', { description: error instanceof Error ? error.message : 'Please try again.' });
-		}
-	};
 
 	return (
 		<View className="flex-1">
@@ -83,7 +101,7 @@ export default function Predict() {
 					refreshControl={
 						<RefreshControl
 							refreshing={gw.query.isRefetching && !gw.query.isLoading}
-							onRefresh={() => void gw.query.refetch()}
+							onRefresh={() => void gw.query.refetch().then(() => setRefreshes((n) => n + 1))}
 							tintColor={light ? brand.navy : brand.mint}
 						/>
 					}
@@ -118,7 +136,7 @@ export default function Predict() {
 					) : gw.query.isLoading ? (
 						<View className="gap-5" accessibilityLabel="Loading fixtures">
 							{[0, 1, 2].map((i) => (
-								<Skeleton key={i} className="rounded-3xl" style={{ height: MATCH_CARD_HEIGHT }} />
+								<Skeleton key={i} className="rounded-[22px]" style={{ height: MATCH_CARD_HEIGHT }} />
 							))}
 						</View>
 					) : fixtures.length === 0 ? (
@@ -127,7 +145,11 @@ export default function Predict() {
 						groups.map((group) => (
 							<View key={group.key} className="gap-3">
 								<Animated.View entering={reduceMotion ? undefined : riseIn((position.get(group.fixtures[0]!.id) ?? 0) * 60 + 60, 8)}>
-									<SectionHeader title={group.title} live={group.live} />
+									<SectionHeader
+										title={group.title}
+										live={group.live}
+										detail={group.key === 'todo' ? todoDetail(group.fixtures.filter((f) => !pick(f.id)).length) : undefined}
+									/>
 								</Animated.View>
 								<View className="gap-5">
 									{group.fixtures.map((f) => {
@@ -144,25 +166,10 @@ export default function Predict() {
 					)}
 
 					{open.length ? (
-						<View className="gap-2 pt-2">
-							<NativeButton
-								label={
-									gw.saving
-										? 'Saving…'
-										: unsaved.length
-											? `Save ${unsaved.length} ${unsaved.length === 1 ? 'prediction' : 'predictions'}`
-											: predicted
-												? 'All saved'
-												: 'Save predictions'
-								}
-								scheme={light ? 'light' : 'dark'}
-								disabled={unsaved.length === 0 || gw.saving}
-								onPress={() => void save()}
-							/>
-							{gw.lockMinutes ? (
-								<Text className="text-muted-foreground text-center text-[13px]">Each match locks {gw.lockMinutes} minutes before kick-off.</Text>
-							) : null}
-						</View>
+						<Text className="text-muted-foreground pt-2 text-center text-[13px]">
+							{saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Some picks didn’t save yet. Change one to retry.' : 'Picks save automatically.'}
+							{gw.lockMinutes ? ` Each match locks ${gw.lockMinutes} minutes before kick-off.` : ''}
+						</Text>
 					) : null}
 				</ScrollView>
 			</SafeAreaView>

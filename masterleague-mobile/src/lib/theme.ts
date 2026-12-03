@@ -37,7 +37,8 @@ export const navTheme: Record<'light' | 'dark', Theme> = {
 		...DarkTheme,
 		colors: {
 			...DarkTheme.colors,
-			background: brand.ink,
+			// The welcome scene's base colour, shown for a moment behind screen transitions.
+			background: '#0A2019',
 			card: brand.inkCard,
 			text: brand.text,
 			border: '#FFFFFF17',

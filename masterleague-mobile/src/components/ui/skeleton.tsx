@@ -20,12 +20,10 @@ function Skeleton({
     sv.set(withRepeat(withTiming(0.5, { duration }), -1, true));
   }, [sv]);
 
-  const style = useAnimatedStyle(
-    () => ({
-      opacity: sv.value,
-    }),
-    [sv]
-  );
+  // No dependency list: Reanimated ignores it on native and warns about it.
+  const style = useAnimatedStyle(() => ({
+    opacity: sv.value,
+  }));
   return (
     <Animated.View
       style={style}

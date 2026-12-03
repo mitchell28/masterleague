@@ -5,23 +5,34 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
-import type { AppGameweek, AppLeagueTable, AppMe, SavePredictionsBody } from '@/lib/api-types';
+import type { AppCrowd, AppGameweek, AppLeagueTable, AppMe, SavePredictionsBody } from '@/lib/api-types';
 
 export const keys = {
 	me: ['me'] as const,
 	/** `null` is "the current gameweek", which the server works out. */
 	gameweek: (week: number | null) => ['gameweek', week] as const,
 	league: (id: string) => ['league', id] as const,
+	crowd: (fixtureId: string) => ['crowd', fixtureId] as const,
 };
 
 export function useMe() {
 	return useQuery({ queryKey: keys.me, queryFn: () => api<AppMe>('/api/app/me') });
 }
 
-export function useLeague(id: string) {
+export function useLeague(id: string, enabled = true) {
 	return useQuery({
 		queryKey: keys.league(id),
 		queryFn: () => api<AppLeagueTable>(`/api/app/leagues/${encodeURIComponent(id)}`),
+		enabled: enabled && id.length > 0,
+	});
+}
+
+/** How everyone called one match; fetched only once you've locked in your own pick. */
+export function useCrowd(fixtureId: string | null) {
+	return useQuery({
+		queryKey: keys.crowd(fixtureId ?? ''),
+		queryFn: () => api<AppCrowd>(`/api/app/fixtures/${encodeURIComponent(fixtureId ?? '')}/crowd`),
+		enabled: !!fixtureId,
 	});
 }
 

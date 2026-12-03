@@ -1,6 +1,7 @@
 /**
- * Matchday Setup: one question per screen. Order here is the order on screen.
- * Copy lives here so it can be reworded or translated without touching the screens.
+ * Onboarding after sign-up, kept minimal: call your first real score (with the crowd reveal), then
+ * deadline reminders; the paywall and the 'You're in' finale follow. Order here is the order on
+ * screen. Copy lives here so it can be reworded or translated without touching the screens.
  */
 /** Brand logo in the welcome and sign-in top bar: the same size and place on both. */
 export const LOGO_SIZE = { width: 92, height: 43 } as const;
@@ -10,7 +11,7 @@ export const BALL_SIZE = 84;
 /** Fixed height of the step headline + helper block, so the football sits in the same place on every step. */
 export const STEP_TEXT_HEIGHT = 150;
 
-export const ONBOARDING_STEPS = ['club', 'rivals', 'league', 'notifications'] as const;
+export const ONBOARDING_STEPS = ['pick', 'reminders'] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export const isOnboardingStep = (value: unknown): value is OnboardingStep =>
@@ -20,26 +21,27 @@ export const nextStep = (step: OnboardingStep): OnboardingStep | null =>
 	ONBOARDING_STEPS[ONBOARDING_STEPS.indexOf(step) + 1] ?? null;
 
 /** Headlines are explicit lines so each can animate in on its own; `{word}` takes the accent colour. */
-export const STEP_COPY: Record<OnboardingStep, { lines: readonly string[]; helper: string }> = {
-	club: {
-		lines: ['Who do you', '{support}?'],
-		helper: "Swipe to your club. We'll put their fixtures first.",
+export const STEP_COPY = {
+	pick: {
+		lines: ['Call your', '{first score}'],
+		helper: 'The next match. Set the score you think it ends.',
 	},
-	rivals: {
-		lines: ['Who are your', '{rivals}?'],
-		helper: 'Pick up to three. Beating their fans tastes better.',
+	locked: {
+		lines: ['Locked {in}'],
+		helper: 'Here’s how everyone else called it.',
 	},
-	league: {
-		lines: ['Got an', '{invite}?'],
-		helper: 'Paste the link a mate sent you. No invite? Start in the main league.',
+	noMatch: {
+		lines: ['Call every', '{score}'],
+		helper: 'No match is open right now. You’ll make your first pick as soon as the next gameweek is out.',
 	},
-	notifications: {
+	reminders: {
 		lines: ['Never miss', 'a {deadline}'],
-		helper: 'One reminder before each gameweek locks. Nothing else.',
+		helper: 'One nudge before each gameweek locks, only if you still have scores to set.',
 	},
-};
-
-export const MAX_RIVALS = 3;
+	ready: {
+		lines: ['You’re {in}'],
+	},
+} as const;
 
 export const WELCOME_COPY = {
 	eyebrow: 'Premier League predictions',

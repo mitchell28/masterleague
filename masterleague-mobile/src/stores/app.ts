@@ -4,8 +4,6 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 
-export type ThemePreference = 'system' | 'light' | 'dark';
-
 export type OnboardingAnswers = {
 	clubId: string | null;
 	rivalIds: string[];
@@ -15,11 +13,9 @@ export type OnboardingAnswers = {
 };
 
 type AppState = {
-	theme: ThemePreference;
 	hasOnboarded: boolean;
 	hasSeenPaywall: boolean;
 	answers: OnboardingAnswers;
-	setTheme: (theme: ThemePreference) => void;
 	setAnswer: <K extends keyof OnboardingAnswers>(key: K, value: OnboardingAnswers[K]) => void;
 	completeOnboarding: () => void;
 	markPaywallSeen: () => void;
@@ -37,11 +33,9 @@ const emptyAnswers: OnboardingAnswers = {
 export const useAppStore = create<AppState>()(
 	persist(
 		(set) => ({
-			theme: 'system',
 			hasOnboarded: false,
 			hasSeenPaywall: false,
 			answers: emptyAnswers,
-			setTheme: (theme) => set({ theme }),
 			setAnswer: (key, value) => set((s) => ({ answers: { ...s.answers, [key]: value } })),
 			completeOnboarding: () => set({ hasOnboarded: true }),
 			markPaywallSeen: () => set({ hasSeenPaywall: true }),
@@ -50,8 +44,7 @@ export const useAppStore = create<AppState>()(
 		{
 			name: 'masterleague-app',
 			storage: createJSONStorage(() => AsyncStorage),
-			partialize: ({ theme, hasOnboarded, hasSeenPaywall, answers }) => ({
-				theme,
+			partialize: ({ hasOnboarded, hasSeenPaywall, answers }) => ({
 				hasOnboarded,
 				hasSeenPaywall,
 				answers,

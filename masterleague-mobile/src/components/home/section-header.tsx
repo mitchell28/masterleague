@@ -1,5 +1,5 @@
 /**
- * Section header for the tabs: a clear white title (not grey: it has to carry the hierarchy), an
+ * Section header for the tabs: an uppercase white title like the welcome headline, an
  * optional live dot that breathes slowly, an optional muted detail, and "See all ›" on the right.
  */
 import { ChevronRight } from 'lucide-react-native';
@@ -19,7 +19,7 @@ export function SectionHeader({ title, detail, live = false, onSeeAll, seeAllLab
 		<View className="min-h-8 flex-row items-center justify-between px-1">
 			<View className="flex-row items-center gap-2" accessibilityRole="header">
 				{live ? <LiveDot /> : null}
-				<Text className="font-display-regular text-foreground text-[20px] leading-6">{title}</Text>
+				<Text className="font-display-regular text-foreground text-[20px] leading-6 tracking-[-0.2px] uppercase">{title}</Text>
 				{detail ? <Text className="font-body-medium text-muted-foreground text-[15px]">{detail}</Text> : null}
 			</View>
 			{onSeeAll ? (
@@ -33,7 +33,7 @@ export function SectionHeader({ title, detail, live = false, onSeeAll, seeAllLab
 					className="flex-row items-center gap-0.5 active:opacity-60"
 				>
 					<Text className="font-body-medium text-muted-foreground text-[15px]">{seeAllLabel}</Text>
-					<ChevronRight size={16} color="#8E8E93" strokeWidth={2.5} />
+					<ChevronRight size={16} color="rgba(255,255,255,0.7)" strokeWidth={2.5} />
 				</Pressable>
 			) : null}
 		</View>

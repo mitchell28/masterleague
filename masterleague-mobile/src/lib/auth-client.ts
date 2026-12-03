@@ -3,18 +3,48 @@
  * backend). The session cookie lives in expo-secure-store (the Keychain on iOS), never in
  * async-storage, and goes out on our own API calls as `Cookie: authClient.getCookie()` (see api.ts).
  *
- * Dev: `EXPO_PUBLIC_API_URL` in `.env.local` points the app at a local `pnpm dev` (the iOS simulator
- * reaches the Mac at localhost; a phone needs the Mac's LAN address). Release builds use the live site.
+ * Dev: the app talks to `pnpm dev` on the Mac running Metro (see devApiUrl); `EXPO_PUBLIC_API_URL` in
+ * `.env.local` overrides that. Release builds use the live site.
  */
 import { expoClient } from '@better-auth/expo/client';
 import { emailOTPClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
+import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? 'http://localhost:5173' : 'https://masterleague.app');
+/**
+ * In development, the website's `pnpm dev` runs on the same Mac as Metro, so reuse the host the app
+ * loaded its JavaScript from (`hostUri`, e.g. "192.168.1.20:8081"). That reaches the Mac from the
+ * simulator and from a phone on the same Wi-Fi alike, where "localhost" would be the phone itself.
+ */
+function devApiUrl() {
+	const host = Constants.expoConfig?.hostUri?.split(':')[0];
+	return `http://${host || 'localhost'}:5173`;
+}
+
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? devApiUrl() : 'https://masterleague.app');
+
+const NETWORK_ERROR_MESSAGE = 'Can’t reach Master League. Check your connection and try again.';
+
+/**
+ * Better Auth resolves with `{ error }` for every server answer but rejects when the server can't be
+ * reached at all, which the screens don't expect (an uncaught "fetch failed"). Turn that into an
+ * ordinary error result so each screen shows its usual message instead.
+ */
+const fetchOrNetworkError: typeof fetch = async (input, init) => {
+	try {
+		return await fetch(input, init);
+	} catch {
+		return new Response(JSON.stringify({ code: 'NETWORK_ERROR', message: NETWORK_ERROR_MESSAGE }), {
+			status: 503,
+			headers: { 'Content-Type': 'application/json' },
+		});
+	}
+};
 
 export const authClient = createAuthClient({
 	baseURL: API_URL,
+	fetchOptions: { customFetchImpl: fetchOrNetworkError },
 	plugins: [
 		expoClient({
 			scheme: 'masterleague',
@@ -34,7 +64,8 @@ export type AuthErrorCode =
 	| 'SIGNUPS_CLOSED'
 	| 'INVALID_OTP'
 	| 'OTP_EXPIRED'
-	| 'TOO_MANY_ATTEMPTS';
+	| 'TOO_MANY_ATTEMPTS'
+	| 'NETWORK_ERROR';
 
 /** One friendly sentence for any auth failure; falls back to the server's own message. */
 export function authErrorMessage(error: { code?: string; message?: string; status?: number } | null | undefined): string {
@@ -52,6 +83,8 @@ export function authErrorMessage(error: { code?: string; message?: string; statu
 			return 'That code has expired. Send a new one.';
 		case 'TOO_MANY_ATTEMPTS':
 			return 'Too many wrong codes. Send a new one.';
+		case 'NETWORK_ERROR':
+			return NETWORK_ERROR_MESSAGE;
 		default:
 			return error.message || 'Something went wrong. Please try again.';
 	}

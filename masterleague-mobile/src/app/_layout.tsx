@@ -20,16 +20,16 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
 	const hydrated = useStoreHydrated();
 	const session = authClient.useSession();
-	const themePreference = useAppStore((s) => s.theme);
 	const hasOnboarded = useAppStore((s) => s.hasOnboarded);
 	const { theme } = useUniwind();
 	const signedIn = !!session.data;
 	// Home needs an account and a finished setup; everything before that is the onboarding stack.
 	const inApp = signedIn && hasOnboarded;
 
+	// One look everywhere: the welcome screen's dark green scene, whatever the phone's appearance.
 	useEffect(() => {
-		Uniwind.setTheme(themePreference);
-	}, [themePreference]);
+		Uniwind.setTheme('dark');
+	}, []);
 
 	// No cache clearing here: it would cancel the first screen's requests mid-flight and leave it
 	// loading forever. Signing out (lib/sign-out.ts, and the 401 path in query-client.ts) clears it.

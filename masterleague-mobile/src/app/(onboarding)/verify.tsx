@@ -79,9 +79,9 @@ export default function VerifyScreen() {
 			return;
 		}
 		haptics.success();
-		// Returning players skip setup (the root guard opens Home). New ones pick their club next:
+		// Returning players skip setup (the root guard opens Home). New ones make their first pick next:
 		// clearing the stack drops the account screens, and the welcome screen, now signed in,
-		// redirects to the club step, so Back can't lead to a sign-up form while signed in.
+		// redirects to the first-pick step, so Back can't lead to a sign-up form while signed in.
 		if (held.returning) completeOnboarding();
 		else router.dismissAll();
 	};

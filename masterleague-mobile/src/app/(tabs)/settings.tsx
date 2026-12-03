@@ -1,56 +1,46 @@
-/** Settings: a profile card (your club and rivals from onboarding) above the native form, on the ambient backdrop. */
-import { Image } from 'expo-image';
-import { UserRound } from 'lucide-react-native';
+/**
+ * Settings: who you are (initials, name, email, and where you stand in the main league) on a glass
+ * card, then the native form: your leagues, deadline reminders, Master League Pro, account and
+ * about. On the app's green scene like every other tab.
+ */
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useUniwind } from 'uniwind';
 
+import { Avatar } from '@/components/avatar';
 import { GlassCard } from '@/components/glass-card';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { SettingsForm } from '@/components/settings/settings-form';
 import { AppBackdrop } from '@/components/shaders/app-backdrop';
 import { Text } from '@/components/ui/text';
-import { clubById } from '@/constants/clubs';
 import { authClient } from '@/lib/auth-client';
 import { riseIn } from '@/lib/motion';
-import { brand } from '@/lib/theme';
-import { useAppStore } from '@/stores/app';
+import { useMe } from '@/lib/queries';
 
 export default function SettingsScreen() {
-	const { theme } = useUniwind();
-	const light = theme === 'light';
-	const answers = useAppStore((s) => s.answers);
-	const club = clubById(answers.clubId);
-	const rivals = answers.rivalIds.map((id) => clubById(id)?.name).filter(Boolean);
-	const name = authClient.useSession().data?.user.name;
+	const user = authClient.useSession().data?.user;
+	const me = useMe();
+	const main = me.data?.leagues.find((l) => l.isMain) ?? me.data?.leagues[0];
 
 	return (
 		<View className="flex-1">
 			<AppBackdrop />
 			<SafeAreaView className="flex-1" edges={['top']}>
 				<Animated.View entering={riseIn(0, 10)} className="gap-5 px-4 pt-4 pb-1">
-					<Text className="font-display-regular text-foreground pl-1 text-[30px] leading-9 tracking-[-0.2px] uppercase">Settings</Text>
+					<Text className="font-display-regular pl-1 text-[30px] leading-9 tracking-[-0.2px] text-white uppercase">Settings</Text>
 					<GlassCard contentClassName="flex-row items-center gap-4">
-						<View
-							className="size-14 items-center justify-center rounded-full border"
-							style={{ backgroundColor: light ? '#0000000A' : '#FFFFFF12', borderColor: light ? '#0000000A' : '#FFFFFF1A' }}
-						>
-							{club ? (
-								<Image source={{ uri: club.crest }} style={{ width: 34, height: 34 }} contentFit="contain" />
-							) : (
-								<UserRound size={24} color={light ? '#0B0B0D' : brand.text} />
-							)}
-						</View>
+						<Avatar name={user?.name} size={56} />
 						<View className="flex-1 gap-0.5">
-							<Text className="font-body-semibold text-foreground text-[17px]">{club ? `${club.name} fan` : 'No club picked'}</Text>
-							<Text className="text-muted-foreground text-[14px]" numberOfLines={1}>
-								{rivals.length ? `Rivals: ${rivals.join(', ')}` : (name ?? 'Master League')}
+							<Text className="font-body-semibold text-[17px] text-white" numberOfLines={1}>
+								{user?.name ?? 'Player'}
+							</Text>
+							<Text className="text-[14px] text-white/70" numberOfLines={1}>
+								{main?.position ? `#${main.position} of ${main.players} in ${main.name} · ${main.points} pts` : (user?.email ?? '')}
 							</Text>
 						</View>
 					</GlassCard>
 				</Animated.View>
 				<Animated.View entering={riseIn(90, 10)} className="flex-1">
-					<SettingsForm />
+					<SettingsForm leagues={me.data?.leagues ?? []} />
 				</Animated.View>
 			</SafeAreaView>
 		</View>

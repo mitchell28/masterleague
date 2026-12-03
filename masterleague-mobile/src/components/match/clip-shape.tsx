@@ -14,8 +14,10 @@ export const toPoints = (points: readonly PercentPoint[], width: number, height:
 type Layer = {
 	points: readonly PercentPoint[];
 	fill: string;
-	/** Optional top-to-bottom gradient; overrides `fill`. */
+	/** Optional gradient across the shape; overrides `fill`. */
 	gradient?: readonly [string, string];
+	/** Which way the gradient runs: top to bottom (default) or left to right. */
+	gradientAxis?: 'vertical' | 'horizontal';
 	/** Optional hairline outline. */
 	stroke?: string;
 };
@@ -41,7 +43,14 @@ export function ClipShape({ layers, children, style, className }: Props) {
 					<Defs>
 						{layers.map((layer, i) =>
 							layer.gradient ? (
-								<LinearGradient key={i} id={`${id}-g${i}`} x1="0" y1="0" x2="0" y2="1">
+								<LinearGradient
+									key={i}
+									id={`${id}-g${i}`}
+									x1="0"
+									y1="0"
+									x2={layer.gradientAxis === 'horizontal' ? '1' : '0'}
+									y2={layer.gradientAxis === 'horizontal' ? '0' : '1'}
+								>
 									<Stop offset="0" stopColor={layer.gradient[0]} />
 									<Stop offset="1" stopColor={layer.gradient[1]} />
 								</LinearGradient>

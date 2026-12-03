@@ -1,11 +1,16 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useUniwind } from 'uniwind';
 
+import { usePredictionAutosave } from '@/lib/autosave';
+import { useDeadlineReminder } from '@/lib/reminders';
 import { brand } from '@/lib/theme';
 
 /** Native tab bar (Liquid Glass on iOS), tinted mint like the references' active pill. */
 export default function TabsLayout() {
 	const { theme } = useUniwind();
+	// Picks save themselves from any tab; running it here means exactly one autosaver.
+	usePredictionAutosave();
+	useDeadlineReminder();
 	return (
 		<NativeTabs tintColor={theme === 'light' ? brand.mintDeep : brand.mint} minimizeBehavior="onScrollDown">
 			<NativeTabs.Trigger name="index">

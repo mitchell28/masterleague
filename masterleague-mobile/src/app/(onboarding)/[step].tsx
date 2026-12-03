@@ -1,16 +1,12 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
-import { ClubStep } from '@/components/onboarding/steps/club-step';
-import { LeagueStep } from '@/components/onboarding/steps/league-step';
-import { NotificationsStep } from '@/components/onboarding/steps/notifications-step';
-import { RivalsStep } from '@/components/onboarding/steps/rivals-step';
+import { PickStep } from '@/components/onboarding/steps/pick-step';
+import { RemindersStep } from '@/components/onboarding/steps/reminders-step';
 import { isOnboardingStep, type OnboardingStep } from '@/constants/onboarding';
 
 const STEPS: Record<OnboardingStep, () => React.JSX.Element> = {
-	club: ClubStep,
-	rivals: RivalsStep,
-	league: LeagueStep,
-	notifications: NotificationsStep,
+	pick: PickStep,
+	reminders: RemindersStep,
 };
 
 export default function OnboardingStepScreen() {

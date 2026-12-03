@@ -45,7 +45,10 @@ export function NativeButton({
 	const main = variant === 'primary' || variant === 'contrast';
 	const prominent = main || variant === 'accent';
 	const fill = variant === 'accent' ? brand.mint : onDark ? '#FFFFFF' : '#0B0B0D';
-	const ink = variant === 'accent' ? brand.mintInk : main ? (onDark ? '#0B0B0D' : '#FFFFFF') : onDark ? brand.text : '#0B0B0D';
+	const enabledInk = variant === 'accent' ? brand.mintInk : main ? (onDark ? '#0B0B0D' : '#FFFFFF') : onDark ? brand.text : '#0B0B0D';
+	// Disabled, SwiftUI greys the capsule's fill but keeps our label colour, so dark ink on that grey
+	// reads as black on the dark scene. A disabled label takes the scheme's own text colour instead.
+	const ink = disabled && prominent ? (onDark ? '#FFFFFF' : '#0B0B0D') : enabledInk;
 
 	return (
 		<Host matchContents={{ vertical: true }} colorScheme={s} style={{ alignSelf: 'stretch' }}>

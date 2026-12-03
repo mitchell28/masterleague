@@ -2,16 +2,16 @@
 @import 'uniwind';
 
 /*
- * One design system, modelled on Opal (the user's chosen reference): near-black ground with a
- * tinted haze at the top, frosted hairline cards, SF Pro, colour only on key figures.
- * Master League mint is the accent. shadcn-style tokens so React Native Reusables pick them up.
- * Dark is the primary look; light keeps the same structure on iOS grouped greys.
+ * One look everywhere, taken from the welcome and sign-in screens: the deep green scene (see
+ * shaders/backdrop.tsx), white type with white-70% for secondary text, Liquid Glass surfaces,
+ * white pill buttons, mint as the accent. The app is always dark (_layout.tsx); the light tokens
+ * below are unused but kept so shadcn-style components still resolve.
  */
 @layer theme {
 	:root {
 		@variant dark {
-			--color-background: #07090b;
-			--color-foreground: #f5f5f7;
+			--color-background: #0a2019;
+			--color-foreground: #ffffff;
 			--color-card: #ffffff0f;
 			--color-card-foreground: #f5f5f7;
 			--color-popover: #16191c;
@@ -21,7 +21,7 @@
 			--color-secondary: #ffffff1a;
 			--color-secondary-foreground: #f5f5f7;
 			--color-muted: #ffffff14;
-			--color-muted-foreground: #8e8e93;
+			--color-muted-foreground: #ffffffb3;
 			--color-accent: #ffffff14;
 			--color-accent-foreground: #f5f5f7;
 			--color-destructive: #ff453a;

@@ -67,5 +67,17 @@ export type AppLeagueTable = {
 	me: AppStanding | null;
 };
 
+/** `GET /api/app/fixtures/[id]/crowd` (server: `app-api/crowd.ts`): how everyone called a match. */
+export type AppCrowd = {
+	fixtureId: string;
+	total: number;
+	/** Whole percentages adding up to 100 (all 0 when nobody has picked). */
+	homeWin: number;
+	draw: number;
+	awayWin: number;
+	/** Others who picked your exact score; null if you haven't picked. */
+	sameAsYou: number | null;
+};
+
 /** `PUT /api/app/predictions` */
 export type SavePredictionsBody = { predictions: { fixtureId: string; home: number; away: number }[] };

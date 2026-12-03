@@ -7,10 +7,10 @@
  *  - deep green into black at the bottom, visible film grain and a crisp grid low down
  * Motion is slow and subtle; it freezes under Reduce Motion.
  */
-import { Canvas, Fill, Shader, Skia, useClock } from '@shopify/react-native-skia';
-import { useState } from 'react';
+import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { useDerivedValue, useReducedMotion } from 'react-native-reanimated';
+import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
 const source = Skia.RuntimeEffect.Make(`
 uniform float2 iResolution;
@@ -100,13 +100,25 @@ half4 main(float2 fragCoord) {
 }
 `);
 
-export function Backdrop() {
+/**
+ * `live` pauses the drift without changing the picture: the main tabs stay mounted behind each
+ * other, so each one only animates while it's the visible screen.
+ */
+export function Backdrop({ live = true }: { live?: boolean }) {
 	const reduceMotion = useReducedMotion();
-	const clock = useClock();
 	const [size, setSize] = useState({ width: 1, height: 1 });
+	// Seconds of drift. Starts mid-drift so the first frame isn't the noise origin.
+	const time = useSharedValue(6);
+	const ticker = useFrameCallback((frame) => {
+		'worklet';
+		time.set(time.get() + (frame.timeSincePreviousFrame ?? 16) / 1000);
+	}, false);
+	useEffect(() => {
+		ticker.setActive(live && !reduceMotion);
+	}, [live, reduceMotion, ticker]);
 	const uniforms = useDerivedValue(() => ({
 		iResolution: [size.width, size.height],
-		iTime: reduceMotion ? 6 : clock.value / 1000,
+		iTime: time.get(),
 	}));
 
 	return (
