@@ -80,6 +80,7 @@ function QueryProvider({ children }: { children: ReactNode }) {
 const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 const draft = (id: string, home: number, away: number) => act(() => usePredictions.getState().set(id, { home, away }));
 const drafts = () => usePredictions.getState().drafts;
+const tapSave = () => act(() => usePredictions.getState().requestSave());
 
 async function mount() {
 	const hook = await renderHook(() => usePredictionAutosave(), { wrapper: QueryProvider });
@@ -93,7 +94,7 @@ beforeAll(() => usePredictions.persist.rehydrate());
 
 beforeEach(() => {
 	jest.useFakeTimers();
-	usePredictions.setState({ drafts: {}, status: 'idle' });
+	usePredictions.setState({ drafts: {}, status: 'idle', saveRequest: 0 });
 });
 afterEach(() => {
 	onlineManager.setOnline(true);
@@ -122,6 +123,62 @@ test('waits for a quiet moment, then sends one save with the latest scores', asy
 	]);
 	expect(drafts()).toEqual({});
 	expect(usePredictions.getState().status).toBe('saved');
+	// Saving on its own stays quiet; only a tapped Save confirms.
+	expect(toast.success).not.toHaveBeenCalled();
+});
+
+test('tapping Save sends straight away, without waiting for the quiet period, and confirms', async () => {
+	const puts = backend([fixture('f1'), fixture('f2')]);
+	await mount();
+
+	await draft('f1', 1, 0);
+	await draft('f2', 2, 2);
+	await tapSave();
+	await advance(0);
+	expect(puts).toEqual([
+		[
+			{ fixtureId: 'f1', home: 1, away: 0 },
+			{ fixtureId: 'f2', home: 2, away: 2 },
+		],
+	]);
+	expect(drafts()).toEqual({});
+	expect(usePredictions.getState().status).toBe('saved');
+	expect(toast.success).toHaveBeenCalledWith('2 predictions saved');
+
+	// The quiet-period save it replaced doesn't go out as well.
+	await advance(QUIET_MS * 3);
+	expect(puts).toHaveLength(1);
+});
+
+test('tapping Save after a failed save tries again at once', async () => {
+	let refuse = true;
+	const puts = backend([fixture('f1')], () => (refuse ? Promise.reject(new ApiError(400, 'Scores go up to 20.')) : undefined));
+	await mount();
+
+	await draft('f1', 1, 0);
+	await advance(QUIET_MS);
+	expect(usePredictions.getState().status).toBe('error');
+
+	refuse = false;
+	await tapSave();
+	await advance(0);
+	expect(puts).toHaveLength(2);
+	expect(drafts()).toEqual({});
+	expect(toast.success).toHaveBeenCalledWith('Prediction saved');
+});
+
+test('tapping Save offline keeps the picks on the phone and says so', async () => {
+	const puts = backend([fixture('f1')]);
+	await mount();
+	await setOnline(false);
+
+	await draft('f1', 1, 0);
+	await tapSave();
+	await advance(0);
+	expect(puts).toHaveLength(0);
+	expect(usePredictions.getState().status).toBe('queued');
+	expect(toast).toHaveBeenCalledWith('No connection', expect.objectContaining({ description: expect.any(String) }));
+	expect(drafts()).toEqual({ f1: { home: 1, away: 0 } });
 });
 
 test('a draft that already matches the server is cleared without a request', async () => {

@@ -1,9 +1,11 @@
 /**
- * Saves picks on their own: no Save button. Mounted once (the tabs layout) so Home and Predict
- * never send the same pick twice.
+ * Saves picks on their own. Mounted once (the tabs layout) so Home and Predict never send the same
+ * pick twice; the Save button on Predict goes through here too (stores/predictions.ts requestSave).
  *
  *  - Waits until the player stops tapping for a moment, then sends only picks that differ from
  *    what the server has.
+ *  - Tapping Save sends at once, without waiting for the quiet period, and confirms with a toast
+ *    (automatic saves stay quiet). Offline, it says the picks will send when the signal's back.
  *  - Saves straight away when the app goes to the background.
  *  - On success it writes the new picks into the cached gameweek before clearing the drafts, so the
  *    old saved score never flashes back while the refetch is on its way.
@@ -24,6 +26,7 @@ import { toast } from 'sonner-native';
 
 import { ApiError } from '@/lib/api';
 import { savedPredictions, type Prediction } from '@/lib/fixtures';
+import { haptics } from '@/lib/haptics';
 import { useGameweek, useSavePredictions, writePicksToCache } from '@/lib/queries';
 import { usePredictions } from '@/stores/predictions';
 
@@ -40,6 +43,9 @@ export function usePredictionAutosave() {
 	const gameweek = useGameweek(null);
 	const mutation = useSavePredictions();
 	const drafts = usePredictions((s) => s.drafts);
+	const saveRequest = usePredictions((s) => s.saveRequest);
+	/** The last Save tap handled; starts at the current one so remounting doesn't save again. */
+	const lastRequest = useRef(saveRequest);
 	const inFlight = useRef(false);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -66,7 +72,8 @@ export function usePredictionAutosave() {
 	};
 
 	// Effect events always see the latest gameweek and mutation without re-running the effects.
-	const flush = useEffectEvent(async () => {
+	// `manual`: the player tapped Save, so say how it went even when it went fine.
+	const flush = useEffectEvent(async (manual = false) => {
 		if (inFlight.current) return;
 		const store = usePredictions.getState();
 		const saved = savedPredictions(gameweek.data?.fixtures ?? []);
@@ -88,6 +95,10 @@ export function usePredictionAutosave() {
 		// No connection: keep them on the phone. Reconnecting calls this again.
 		if (!onlineManager.isOnline()) {
 			store.setStatus('queued');
+			if (manual) {
+				haptics.warning();
+				toast('No connection', { description: 'Your picks are kept on your phone and will send when you’re back online.' });
+			}
 			return;
 		}
 
@@ -102,6 +113,10 @@ export function usePredictionAutosave() {
 			const now = usePredictions.getState().drafts;
 			usePredictions.getState().clear(sending.filter((p) => same(now[p.fixtureId], p)).map((p) => p.fixtureId));
 			usePredictions.getState().setStatus('saved');
+			if (manual) {
+				haptics.success();
+				toast.success(sending.length === 1 ? 'Prediction saved' : `${sending.length} predictions saved`);
+			}
 		} catch (error) {
 			const status = error instanceof ApiError ? error.status : null;
 			const unsavable = status === 409 || status === 404 ? (error as ApiError).fixtureIds : [];
@@ -145,6 +160,16 @@ export function usePredictionAutosave() {
 	useEffect(() => {
 		if (Object.keys(drafts).length) schedule();
 	}, [drafts]);
+
+	// The Save button: send now instead of waiting out the quiet period (or a retry pause).
+	useEffect(() => {
+		if (saveRequest === lastRequest.current) return;
+		lastRequest.current = saveRequest;
+		if (timer.current) clearTimeout(timer.current);
+		timer.current = null;
+		failures.current = 0;
+		void flush(true);
+	}, [saveRequest]);
 
 	useEffect(
 		() => () => {

@@ -8,10 +8,11 @@ import type { Prediction } from '@/lib/fixtures';
  * Picks the player has changed that the server doesn't have yet: the app's outbox. What's saved
  * lives on the server (useGameweek); a screen shows `drafts[id] ?? saved[id]`, so a change shows
  * the moment it's made. The autosaver (lib/autosave.ts) sends them shortly after each change, or
- * when the connection comes back, and clears the ones that landed.
+ * when the connection comes back, and clears the ones that landed. The Save button doesn't send
+ * anything itself: `requestSave` asks the autosaver to send now instead of after its quiet period.
  *
  * Drafts are kept on the phone (async-storage), so picks made offline survive the app being closed.
- * The save status isn't: it describes this run only.
+ * The save status and save requests aren't: they describe this run only.
  */
 export type SaveStatus =
 	| 'idle'
@@ -24,9 +25,13 @@ export type SaveStatus =
 type PredictionsState = {
 	drafts: Record<string, Prediction>;
 	status: SaveStatus;
+	/** Goes up by one each time the player taps Save; the autosaver watches it. */
+	saveRequest: number;
 	set: (fixtureId: string, prediction: Prediction) => void;
 	clear: (fixtureIds?: string[]) => void;
 	setStatus: (status: SaveStatus) => void;
+	/** Save now (the Save button), rather than after the autosaver's quiet period. */
+	requestSave: () => void;
 };
 
 export const usePredictions = create<PredictionsState>()(
@@ -34,6 +39,7 @@ export const usePredictions = create<PredictionsState>()(
 		(set) => ({
 			drafts: {},
 			status: 'idle',
+			saveRequest: 0,
 			set: (fixtureId, prediction) => set((s) => ({ drafts: { ...s.drafts, [fixtureId]: prediction } })),
 			clear: (fixtureIds) =>
 				set((s) => {
@@ -43,6 +49,7 @@ export const usePredictions = create<PredictionsState>()(
 					return { drafts };
 				}),
 			setStatus: (status) => set({ status }),
+			requestSave: () => set((s) => ({ saveRequest: s.saveRequest + 1 })),
 		}),
 		{
 			name: 'masterleague-picks',

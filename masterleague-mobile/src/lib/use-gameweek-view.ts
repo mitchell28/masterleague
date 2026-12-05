@@ -1,6 +1,6 @@
 /**
  * One gameweek as Home and Predict see it: the server's fixtures and saved picks, with the player's
- * unsaved edits on top. Saving happens on its own (lib/autosave.ts).
+ * unsaved edits on top. Saving happens on its own (lib/autosave.ts), or at once from the Save button.
  *
  * A match locks on the phone's clock too, not only when the server says so: the gameweek on screen
  * can be minutes old, or restored from the phone with no signal, and a card must not stay editable

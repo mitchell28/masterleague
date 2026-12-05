@@ -3,7 +3,8 @@
  * live, then the rest still to be played by day, then results. The header carries
  * the onboarding's glowing progress capsule so "how far am I" reads at a glance and glides as you
  * pick. Cards arrive in a short stagger. Fixtures come from /api/app/gameweek; picks save on their
- * own a moment after each change (lib/autosave.ts).
+ * own a moment after each change (lib/autosave.ts), and the Save button under the list sends them
+ * straight away for anyone who'd rather press it.
  */
 import { format, isSameDay } from 'date-fns';
 import { useCallback, useMemo, useState } from 'react';
@@ -15,6 +16,7 @@ import { useUniwind } from 'uniwind';
 import { SectionHeader } from '@/components/home/section-header';
 import { LoadError, OfflineEmpty, waitingOffline } from '@/components/load-error';
 import { MatchCard, MATCH_CARD_HEIGHT } from '@/components/match/match-card';
+import { NativeButton } from '@/components/native-button';
 import { OfflineBanner } from '@/components/offline-banner';
 import { StepProgress } from '@/components/onboarding/step-progress';
 import { SafeAreaView } from '@/components/safe-area-view';
@@ -30,8 +32,8 @@ import { usePredictions, type SaveStatus } from '@/stores/predictions';
 
 /** Under the list: where your picks are. */
 const SAVE_LINE: Record<SaveStatus, string> = {
-	idle: 'Picks save automatically.',
-	saved: 'Picks save automatically.',
+	idle: 'Picks also save automatically.',
+	saved: 'Picks also save automatically.',
 	saving: 'Saving…',
 	queued: 'Saved on your phone. They’ll send when you’re back online.',
 	error: 'Some picks didn’t save yet. We’ll try again when you change one or reopen the app.',
@@ -62,6 +64,13 @@ function groupFixtures(fixtures: MatchFixture[], toPredict: Set<string>): Group[
 	return groups;
 }
 
+/** The Save button's label: what pressing it would do, or that there's nothing left to do. */
+function saveLabel(status: SaveStatus, unsaved: number, predicted: number) {
+	if (status === 'saving') return 'Saving…';
+	if (unsaved) return `Save ${unsaved} ${unsaved === 1 ? 'prediction' : 'predictions'}`;
+	return predicted ? 'All saved' : 'Save predictions';
+}
+
 /** Beside the 'To predict' heading: how many are still without a score. */
 function todoDetail(left: number) {
 	return left === 0 ? 'All done' : `${left} left`;
@@ -82,8 +91,9 @@ export default function Predict() {
 	const light = theme === 'light';
 	const reduceMotion = useReducedMotion();
 	const gw = useGameweekView();
-	const { fixtures, open, predicted, pick } = gw;
+	const { fixtures, open, predicted, unsaved, pick } = gw;
 	const saveStatus = usePredictions((s) => s.status);
+	const requestSave = usePredictions((s) => s.requestSave);
 	const loaded = gw.query.isSuccess;
 
 	// Which matches go in 'To predict': taken each time you open the tab or pull to refresh, not on
@@ -100,7 +110,6 @@ export default function Predict() {
 	// Position of each card in reading order, for a short stagger (capped so long lists don't lag).
 	const position = useMemo(() => new Map(groups.flatMap((g) => g.fixtures).map((f, i) => [f.id, Math.min(i, 6)])), [groups]);
 	const remaining = open.length - predicted;
-
 
 	return (
 		<View className="flex-1">
@@ -180,10 +189,18 @@ export default function Predict() {
 					)}
 
 					{open.length ? (
-						<Text className="text-muted-foreground pt-2 text-center text-[13px]">
-							{SAVE_LINE[saveStatus]}
-							{gw.lockMinutes ? ` Each match locks ${gw.lockMinutes} minutes before kick-off.` : ''}
-						</Text>
+						<View className="gap-2 pt-2">
+							<NativeButton
+								label={saveLabel(saveStatus, unsaved.length, predicted)}
+								scheme={light ? 'light' : 'dark'}
+								disabled={unsaved.length === 0 || saveStatus === 'saving'}
+								onPress={requestSave}
+							/>
+							<Text className="text-muted-foreground text-center text-[13px]">
+								{SAVE_LINE[saveStatus]}
+								{gw.lockMinutes ? ` Each match locks ${gw.lockMinutes} minutes before kick-off.` : ''}
+							</Text>
+						</View>
 					) : null}
 				</ScrollView>
 			</SafeAreaView>
