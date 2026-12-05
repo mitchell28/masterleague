@@ -101,18 +101,28 @@
 		}
 	});
 
+	let unpickedCount = $derived(
+		predictionsState.fixtures.filter(
+			(f) => f.canPredict && !autosave.isSaved(f.id) && !autosave.isPending(f.id)
+		).length
+	);
+
 	let canPredictAny = $derived(
 		!predictionsInfo.isPastWeek && predictionsState.fixtures.some((f) => f.canPredict)
 	);
 
+	// The Save button only sends scores the player has set: an untouched 0–0 stays "Not picked yet"
+	// until it's changed or kept, so it never claims everything is saved while matches are unpicked.
 	let saveLabel = $derived(
 		autosave.sending
 			? 'SAVING...'
 			: autosave.unsaved
 				? `SAVE ${autosave.unsaved} ${autosave.unsaved === 1 ? 'PREDICTION' : 'PREDICTIONS'}`
-				: predictionsState.fixtures.some((f) => f.canPredict && autosave.isSaved(f.id))
+				: unpickedCount === 0
 					? 'ALL SAVED'
-					: 'SAVE PREDICTIONS'
+					: predictionsState.fixtures.some((f) => f.canPredict && autosave.isSaved(f.id))
+						? 'ALL CHANGES SAVED'
+						: 'SAVE PREDICTIONS'
 	);
 
 	/** The Save button: send waiting changes now rather than after the autosave delay. */
@@ -124,12 +134,6 @@
 			toast.success(count === 1 ? 'Prediction saved' : `${count} predictions saved`);
 		}
 	}
-
-	let unpickedCount = $derived(
-		predictionsState.fixtures.filter(
-			(f) => f.canPredict && !autosave.isSaved(f.id) && !autosave.isPending(f.id)
-		).length
-	);
 
 	// Sync state whenever the server sends new data (week change, polling invalidate, navigation)
 	// so fixture scores and statuses never stay frozen at their first-load values

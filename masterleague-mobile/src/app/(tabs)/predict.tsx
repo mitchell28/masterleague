@@ -64,11 +64,15 @@ function groupFixtures(fixtures: MatchFixture[], toPredict: Set<string>): Group[
 	return groups;
 }
 
-/** The Save button's label: what pressing it would do, or that there's nothing left to do. */
-function saveLabel(status: SaveStatus, unsaved: number, predicted: number) {
+/**
+ * The Save button's label: what pressing it would do, or that there's nothing left to do. It only
+ * sends scores the player has set, so it says "All saved" only once every open match has a pick.
+ */
+function saveLabel(status: SaveStatus, unsaved: number, predicted: number, remaining: number) {
 	if (status === 'saving') return 'Saving…';
 	if (unsaved) return `Save ${unsaved} ${unsaved === 1 ? 'prediction' : 'predictions'}`;
-	return predicted ? 'All saved' : 'Save predictions';
+	if (!predicted) return 'Save predictions';
+	return remaining === 0 ? 'All saved' : 'All changes saved';
 }
 
 /** Beside the 'To predict' heading: how many are still without a score. */
@@ -191,7 +195,7 @@ export default function Predict() {
 					{open.length ? (
 						<View className="gap-2 pt-2">
 							<NativeButton
-								label={saveLabel(saveStatus, unsaved.length, predicted)}
+								label={saveLabel(saveStatus, unsaved.length, predicted, remaining)}
 								scheme={light ? 'light' : 'dark'}
 								disabled={unsaved.length === 0 || saveStatus === 'saving'}
 								onPress={requestSave}
