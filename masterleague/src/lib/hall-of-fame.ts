@@ -86,3 +86,19 @@ export function endYearOf(season: string | null | undefined): number | null {
 	const end = parseInt(season.split('-')[1] ?? '', 10);
 	return Number.isFinite(end) ? 2000 + end : null;
 }
+
+export type ChampionSeason = SeasonWinner & {
+	/** "2025/26" */
+	season: string;
+	/** Which title this was for its winner: 1 for their first. */
+	nth: number;
+};
+
+/** The roll with each season's name and which title it was for its winner, newest first. */
+export function championSeasons(roll: SeasonWinner[]): ChampionSeason[] {
+	return roll.map((w) => ({
+		...w,
+		season: seasonName(w.year),
+		nth: roll.filter((r) => r.name === w.name && r.year <= w.year).length
+	}));
+}

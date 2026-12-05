@@ -3,9 +3,17 @@
 	import { page } from '$app/state';
 	import { ArrowRight } from '@lucide/svelte';
 	import HallOfFameHero from '$lib/components/hall-of-fame/HallOfFameHero.svelte';
+	import HoloCard, { ordinal } from '$lib/components/hall-of-fame/HoloCard.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import { reveal } from '$lib/actions/reveal';
-	import { endYearOf, legendsFrom, longestStreak, seasonName, withLatestWinner } from '$lib/hall-of-fame';
+	import {
+		championSeasons,
+		endYearOf,
+		legendsFrom,
+		longestStreak,
+		seasonName,
+		withLatestWinner
+	} from '$lib/hall-of-fame';
 
 	// The static roll plus last season's winner from the database (the layout loads it off-season)
 	let roll = $derived(
@@ -17,6 +25,9 @@
 
 	// Longest run of back-to-back titles
 	let streak = $derived(longestStreak(roll));
+
+	// Each season with which title it was for its winner, newest first
+	let seasons = $derived(championSeasons(roll));
 
 	function titleCase(name: string) {
 		return name.charAt(0) + name.slice(1).toLowerCase();
@@ -34,7 +45,7 @@
 </svelte:head>
 
 <div class="ml hof">
-	<HallOfFameHero recent={roll.slice(0, 3)} {firstSeason} />
+	<HallOfFameHero {seasons} {legends} {streak} {firstSeason} />
 
 	<!-- Records -->
 	<section class="band band-raised records-band" aria-label="Records">
@@ -106,18 +117,24 @@
 		</div>
 	</section>
 
-	<!-- Season by season -->
+	<!-- Every champion before the reigning one, as small cards -->
 	<section class="band band-raised" aria-labelledby="seasons-title">
 		<div class="ml-frame">
 			<div class="section-head centred">
-				<h2 id="seasons-title" class="section-title" use:reveal>Season by season</h2>
+				<h2 id="seasons-title" class="section-title" use:reveal>Previous champions</h2>
 				<p class="section-lede" use:reveal={80}>Newest first, all the way back to the beginning.</p>
 			</div>
 			<ol class="season-grid">
-				{#each roll as winner, i (winner.year)}
-					<li class="season" class:current={winner.year === champion.year} use:reveal={(i % 6) * 50}>
-						<span class="season-year tabular">{seasonName(winner.year)}</span>
-						<span class="season-name display">{winner.name}</span>
+				{#each seasons.slice(1) as s, i (s.year)}
+					<li class="season" use:reveal={(i % 6) * 50}>
+						<HoloCard
+							compact
+							label={s.season}
+							badge={s.nth}
+							name={s.name}
+							note="{ordinal(s.nth)} title"
+							ariaLabel="{s.name}, champion {s.season}, {ordinal(s.nth)} title"
+						/>
 					</li>
 				{/each}
 			</ol>
@@ -293,13 +310,14 @@
 	.season-grid {
 		margin-top: 56px;
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 12px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 14px 12px;
 	}
 
 	@media (min-width: 640px) {
 		.season-grid {
 			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 24px 20px;
 		}
 	}
 
@@ -309,36 +327,12 @@
 		}
 	}
 
+	/* Each card fills its column: the card is 14em wide, so the column's width sets the em */
 	.season {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		background: #080d19;
-		padding: 20px;
-		clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
-		transition: background-color 160ms ease;
+		container-type: inline-size;
 	}
 
-	.season:hover {
-		background: #131c30;
-	}
-
-	.season-year {
-		font-size: 14px;
-		color: var(--ml-soft);
-	}
-
-	.season-name {
-		font-size: 24px;
-		font-weight: 800;
-	}
-
-	.season.current {
-		background: var(--ml-mint);
-		color: var(--ml-mint-ink);
-	}
-
-	.season.current .season-year {
-		color: var(--ml-mint-ink);
+	.season :global(.hc) {
+		font-size: calc(100cqw / 14);
 	}
 </style>

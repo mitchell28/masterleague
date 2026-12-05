@@ -1,12 +1,13 @@
 <script lang="ts">
 	/**
-	 * The landing page's champions: the latest winners dealt out as Master League cards, the same
-	 * cards as the hero's. The reigning champion's card is solid mint and sits on top; each other
-	 * card names the season and which title it was for that player.
+	 * The landing page's champions: the latest winners dealt out as the Hall of Fame's cards, the
+	 * same cards as the app's. The reigning champion's card is the gold holo one and sits on top; each
+	 * other card names the season and which title it was for that player.
 	 */
-	import { ArrowRight, Crown } from '@lucide/svelte';
+	import { ArrowRight } from '@lucide/svelte';
 	import { reveal } from '$lib/actions/reveal';
-	import { seasonName, type Legend, type SeasonWinner } from '$lib/hall-of-fame';
+	import { championSeasons, seasonName, type Legend, type SeasonWinner } from '$lib/hall-of-fame';
+	import HoloCard, { ordinal, titleCase } from '$lib/components/hall-of-fame/HoloCard.svelte';
 
 	let {
 		roll,
@@ -21,16 +22,6 @@
 	let leader = $derived(legends[0]);
 	let firstSeason = $derived(roll[roll.length - 1].year);
 
-	/** "1st", "2nd", "8th" */
-	function ordinal(n: number) {
-		const end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-		return `${n}${end}`;
-	}
-
-	function titleCase(name: string) {
-		return name.charAt(0) + name.slice(1).toLowerCase();
-	}
-
 	let lede = $derived(
 		[
 			`${titleCase(champion.name)} won ${seasonName(champion.year)}.`,
@@ -44,12 +35,7 @@
 	);
 
 	// The six latest seasons, each with which title it was for its winner
-	let cards = $derived(
-		roll.slice(0, 6).map((w) => ({
-			...w,
-			nth: roll.filter((r) => r.name === w.name && r.year <= w.year).length
-		}))
-	);
+	let cards = $derived(championSeasons(roll).slice(0, 6));
 
 	// A gentle fan: alternating tilts, a little higher towards the middle
 	const tilts = [-4, 3, -2, 4, -3, 5];
@@ -81,29 +67,14 @@
 				style="--r: {tilts[i]}deg; --drop: {drops[i]}px; --i: {i}"
 				use:reveal={i * 70}
 			>
-				<div class="mlcard">
-					<div class="mlcard-in">
-						<div class="mc-top">
-							<img class="mc-logo" src="/logo/masterleague.svg" alt="" width="64" height="30" />
-							<span class="mc-season tabular">{seasonName(c.year)}</span>
-						</div>
-						<span class="mc-badge" aria-hidden="true">
-							{#if i === 0}
-								<Crown class="size-7" />
-							{:else}
-								<span class="display tabular">{c.nth}</span>
-							{/if}
-						</span>
-						<p class="mc-name display">{c.name}</p>
-						<p class="mc-note">
-							{i === 0 ? 'Reigning champion' : `${ordinal(c.nth)} title`}
-						</p>
-						<div class="mc-foot">
-							<span>Champion</span>
-							<span class="tabular">{seasonName(c.year)}</span>
-						</div>
-					</div>
-				</div>
+				<HoloCard
+					label={c.season}
+					badge={i === 0 ? 'crown' : c.nth}
+					name={c.name}
+					note={i === 0 ? 'Reigning champion' : `${ordinal(c.nth)} title`}
+					reigning={i === 0}
+					ariaLabel={`${titleCase(c.name)}, champion ${c.season}, ${i === 0 ? 'reigning champion' : `${ordinal(c.nth)} title`}`}
+				/>
 			</li>
 		{/each}
 	</ol>
@@ -207,7 +178,6 @@
 	.deal {
 		flex: none;
 		scroll-snap-align: center;
-		filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.45));
 	}
 
 	/* Desktop: dealt across the width in a loose fan, overlapping */
@@ -243,122 +213,6 @@
 			rotate: 0deg;
 			translate: 0 calc(var(--drop) - 18px);
 		}
-	}
-
-	/* The card: a mint frame with the site's two cut corners and a striped navy face */
-	.mlcard {
-		width: 14em;
-		height: 19.5em;
-		padding: 0.22em;
-		background: var(--ml-mint);
-		clip-path: polygon(0 0, calc(100% - 1.8em) 0, 100% 1.8em, 100% 100%, 1.8em 100%, 0 calc(100% - 1.8em));
-	}
-
-	.mlcard-in {
-		display: flex;
-		height: 100%;
-		flex-direction: column;
-		align-items: center;
-		text-align: center;
-		background: repeating-linear-gradient(90deg, #0c1528 0 1.75em, #0f1a31 1.75em 3.5em);
-		clip-path: polygon(0 0, calc(100% - 1.7em) 0, 100% 1.7em, 100% 100%, 1.7em 100%, 0 calc(100% - 1.7em));
-		color: #fff;
-	}
-
-	.mc-top {
-		display: flex;
-		align-self: stretch;
-		align-items: center;
-		justify-content: space-between;
-		padding: 1em 2em 0 1em;
-	}
-
-	.mc-logo {
-		width: 4.2em;
-		height: auto;
-	}
-
-	.mc-season {
-		font-size: 0.85em;
-		font-weight: 800;
-		color: var(--ml-mint);
-	}
-
-	.mc-badge {
-		display: grid;
-		width: 4.4em;
-		height: 4.4em;
-		place-items: center;
-		margin-top: 1.6em;
-		background: var(--ml-mint);
-		color: var(--ml-mint-ink);
-		clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-	}
-
-	.mc-badge .display {
-		font-size: 1.9em;
-	}
-
-	.mc-name {
-		margin-top: 0.7em;
-		max-width: 100%;
-		overflow: hidden;
-		padding-inline: 0.5em;
-		font-size: 2.05em;
-		line-height: 1;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.mc-note {
-		margin-top: 0.4em;
-		font-size: 0.9em;
-		font-weight: 700;
-		color: rgba(255, 255, 255, 0.72);
-	}
-
-	.mc-foot {
-		display: flex;
-		align-self: stretch;
-		align-items: center;
-		justify-content: space-between;
-		margin-top: auto;
-		background: var(--ml-mint);
-		padding: 0.55em 2.2em 0.55em 2.2em;
-		font-size: 0.85em;
-		font-weight: 800;
-		color: var(--ml-mint-ink);
-		clip-path: polygon(0 0, 100% 0, 100% 100%, 2em 100%, 0 calc(100% - 2em));
-	}
-
-	/* The reigning champion: the same card in solid mint */
-	.reigning .mlcard {
-		background: #070c18;
-	}
-
-	.reigning .mlcard-in {
-		background: var(--ml-mint);
-		color: var(--ml-mint-ink);
-	}
-
-	.reigning .mc-logo {
-		filter: brightness(0);
-		opacity: 0.8;
-	}
-
-	.reigning .mc-season,
-	.reigning .mc-note {
-		color: var(--ml-mint-ink);
-	}
-
-	.reigning .mc-badge {
-		background: #070c18;
-		color: var(--ml-mint);
-	}
-
-	.reigning .mc-foot {
-		background: #070c18;
-		color: var(--ml-mint);
 	}
 
 	@media (prefers-reduced-motion: reduce) {

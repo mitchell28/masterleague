@@ -4,7 +4,8 @@
 	 * and Master League cards dealt onto the front of it: this gameweek's picks on the left, the
 	 * champions on the right.
 	 */
-	import { ArrowRight, Crown } from '@lucide/svelte';
+	import { ArrowRight } from '@lucide/svelte';
+	import HoloCard from '$lib/components/hall-of-fame/HoloCard.svelte';
 	import { seasonName, type Legend } from '$lib/hall-of-fame';
 	import type { LandingFixture } from '../../../routes/+page.server';
 
@@ -67,24 +68,51 @@
 		}))
 	);
 
-	let championWins = $derived(legends.find((l) => l.name === champion.name)?.wins ?? 1);
 	let leader = $derived(legends.find((l) => l.name !== champion.name));
 </script>
 
 <section class="hero" aria-labelledby="hero-title">
-	<!-- A real stadium under the lights -->
-	<picture class="photo">
-		<source media="(max-width: 639px)" srcset="/landing/stadium-square-900.webp" />
-		<source media="(max-width: 1279px)" srcset="/landing/stadium-1400.webp" />
-		<img
-			src="/landing/stadium-2560.webp"
-			alt="A packed football stadium under floodlights at night"
-			width="2560"
-			height="1440"
-			fetchpriority="high"
-		/>
-	</picture>
-	<div class="shade" aria-hidden="true"></div>
+	<!-- A floodlit stadium, drawn: the crowd in the stands, the pitch laid back in perspective under the cards, two light rigs -->
+	<div class="stage" aria-hidden="true">
+		<div class="stand"></div>
+		<svg class="crowd" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+			<filter id="hero-crowd" x="0" y="0" width="100%" height="100%">
+				<feTurbulence type="fractalNoise" baseFrequency="0.55 0.9" numOctaves="1" seed="4" />
+				<feColorMatrix values="0 0 0 0 0.86  0 0 0 0 1  0 0 0 0 0.94  0 0 0 9 -5.6" />
+			</filter>
+			<rect width="100%" height="100%" filter="url(#hero-crowd)" />
+		</svg>
+		<div class="pitch">
+			<svg viewBox="-20 -20 720 1090" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+				<rect x="0" y="0" width="680" height="1050" />
+				<line x1="0" y1="525" x2="680" y2="525" />
+				<circle cx="340" cy="525" r="91.5" />
+				<circle class="spot" cx="340" cy="525" r="2.5" />
+				<rect x="138.5" y="0" width="403" height="165" />
+				<rect x="248.5" y="0" width="183" height="55" />
+				<path d="M 267 165 A 91.5 91.5 0 0 0 413 165" />
+				<circle class="spot" cx="340" cy="110" r="2.5" />
+				<rect x="138.5" y="885" width="403" height="165" />
+				<rect x="248.5" y="995" width="183" height="55" />
+				<path d="M 267 885 A 91.5 91.5 0 0 1 413 885" />
+				<circle class="spot" cx="340" cy="940" r="2.5" />
+				<rect x="303" y="-14" width="74" height="14" />
+				<rect x="303" y="1050" width="74" height="14" />
+			</svg>
+		</div>
+		<div class="cone cone-l"></div>
+		<div class="cone cone-r"></div>
+		<div class="rig rig-l">{#each { length: 12 } as _, i (i)}<i></i>{/each}</div>
+		<div class="rig rig-r">{#each { length: 12 } as _, i (i)}<i></i>{/each}</div>
+		<div class="shade"></div>
+		<svg class="grain" xmlns="http://www.w3.org/2000/svg">
+			<filter id="hero-grain">
+				<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
+				<feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0" />
+			</filter>
+			<rect width="100%" height="100%" filter="url(#hero-grain)" />
+		</svg>
+	</div>
 
 	<div class="ml-frame inner">
 		<div class="copy">
@@ -143,41 +171,20 @@
 				</div>
 			{/each}
 
+			<!-- The Hall of Fame's cards, as in the app: the champion's gold holo card, then the all-time leader's -->
 			<div class="deal deal-champ-1">
-				<div class="mlcard mlcard-champ">
-					<div class="mlcard-in">
-						<div class="mc-top">
-							<img class="mc-logo" src="/logo/masterleague.svg" alt="" width="60" height="28" />
-							<span class="mc-gw">{seasonName(champion.year)}</span>
-						</div>
-						<span class="mc-crown"><Crown class="size-8" /></span>
-						<p class="mc-role">Champion</p>
-						<p class="mc-name display">{champion.name}</p>
-						<p class="mc-titles">{championWins} {championWins === 1 ? 'title' : 'titles'}</p>
-						<div class="mc-foot">
-							<span>Hall of Fame</span>
-						</div>
-					</div>
-				</div>
+				<HoloCard
+					label={seasonName(champion.year)}
+					badge="crown"
+					name={champion.name}
+					note="Reigning champion"
+					reigning
+				/>
 			</div>
 
 			{#if leader}
 				<div class="deal deal-champ-2">
-					<div class="mlcard mlcard-champ">
-						<div class="mlcard-in">
-							<div class="mc-top">
-								<img class="mc-logo" src="/logo/masterleague.svg" alt="" width="60" height="28" />
-								<span class="mc-gw">All-time</span>
-							</div>
-							<span class="mc-crown mc-count display">{leader.wins}</span>
-							<p class="mc-role">Most titles</p>
-							<p class="mc-name display">{leader.name}</p>
-							<p class="mc-titles">{leader.wins} titles since {seasonName(firstSeason)}</p>
-							<div class="mc-foot">
-								<span>Hall of Fame</span>
-							</div>
-						</div>
-					</div>
+					<HoloCard label="All-time" badge={leader.wins} name={leader.name} note="Most titles" />
 				</div>
 			{/if}
 		</div>
@@ -200,45 +207,186 @@
 		}
 	}
 
-	/* ---------- The photograph ---------- */
+	/* ---------- The stadium ---------- */
 
-	.photo {
+	.stage {
 		position: absolute;
 		inset: 0;
-		z-index: -2;
+		z-index: -1;
+		overflow: hidden;
+		perspective: 900px;
+		perspective-origin: 50% 0%;
+		background:
+			radial-gradient(70% 50% at 50% 40%, rgba(49, 255, 154, 0.14), transparent 70%),
+			linear-gradient(#060b16 0%, #0a1626 50%, #070c18 100%);
 	}
 
-	.photo img {
+	/* The stands: tiers rising away behind the far goal, lit from below */
+	.stand,
+	.crowd {
+		position: absolute;
+		left: -5%;
+		width: 110%;
+		top: 24%;
+		height: 36%;
+		-webkit-mask-image: radial-gradient(75% 100% at 50% 100%, #000 35%, transparent 80%);
+		mask-image: radial-gradient(75% 100% at 50% 100%, #000 35%, transparent 80%);
+	}
+
+	.stand {
+		background:
+			repeating-linear-gradient(transparent 0 13px, rgba(255, 255, 255, 0.045) 13px 14px),
+			linear-gradient(transparent, rgba(16, 48, 40, 0.8));
+	}
+
+	/* Faces and phone screens in the crowd: a speckle of light that's brightest nearest the pitch */
+	.crowd {
+		opacity: 0.32;
+	}
+
+	.pitch {
+		position: absolute;
+		left: 50%;
+		top: 58%;
+		width: min(1250px, 100vw);
+		aspect-ratio: 68 / 105;
+		transform: translateX(-50%) rotateX(70deg);
+		transform-origin: 50% 0%;
+		background: repeating-linear-gradient(0deg, #11402c 0 9.52%, #0e3626 9.52% 19.04%);
+		box-shadow: 0 0 260px 80px rgba(49, 255, 154, 0.16);
+		animation: settle 2400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+	}
+
+	/* Brightest where the floodlights meet, in the middle of the near half */
+	.pitch::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(60% 40% at 50% 30%, rgba(255, 255, 255, 0.14), transparent 75%);
+	}
+
+	.pitch svg {
+		position: absolute;
+		inset: 0;
 		width: 100%;
 		height: 100%;
-		object-fit: cover;
-		object-position: 50% 62%;
-		animation: settle 2400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+		fill: none;
+		stroke: rgba(255, 255, 255, 0.62);
+		stroke-width: 3.5;
+	}
+
+	.pitch .spot {
+		fill: rgba(255, 255, 255, 0.62);
+		stroke: none;
 	}
 
 	@keyframes settle {
 		from {
-			transform: scale(1.08);
-		}
-		to {
-			transform: none;
+			transform: translateX(-50%) translateY(6%) rotateX(72deg);
+			opacity: 0.4;
 		}
 	}
 
-	/* Dark under the headline at the top, clear through the middle, back to the page's navy below */
+	/* The floodlights: a rig in each top corner throwing a soft cone down onto the pitch */
+	.cone {
+		position: absolute;
+		inset: 0;
+		filter: blur(6px);
+	}
+
+	.cone-l {
+		background: conic-gradient(
+			from 0deg at 9% 6%,
+			transparent 118deg,
+			rgba(225, 255, 240, 0.08) 128deg,
+			rgba(225, 255, 240, 0.14) 140deg,
+			rgba(225, 255, 240, 0.08) 152deg,
+			transparent 162deg
+		);
+	}
+
+	.cone-r {
+		background: conic-gradient(
+			from 0deg at 91% 6%,
+			transparent 198deg,
+			rgba(225, 255, 240, 0.08) 208deg,
+			rgba(225, 255, 240, 0.14) 220deg,
+			rgba(225, 255, 240, 0.08) 232deg,
+			transparent 242deg
+		);
+	}
+
+	.rig {
+		position: absolute;
+		top: 6%;
+		display: grid;
+		grid-template-columns: repeat(6, 7px);
+		gap: 5px;
+		padding: 5px;
+		background: rgba(7, 12, 24, 0.7);
+		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+		translate: -50% -50%;
+	}
+
+	.rig-l {
+		left: 9%;
+		rotate: 8deg;
+	}
+
+	.rig-r {
+		left: 91%;
+		rotate: -8deg;
+	}
+
+	.rig i {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: #f4fff9;
+		box-shadow:
+			0 0 10px 3px rgba(220, 255, 240, 0.75),
+			0 0 40px 12px rgba(49, 255, 154, 0.12);
+	}
+
+	/* Dark behind the headline, back to the page's navy at the foot */
 	.shade {
 		position: absolute;
 		inset: 0;
-		z-index: -1;
 		background:
-			linear-gradient(rgba(7, 12, 24, 0.28), rgba(7, 12, 24, 0.28)),
-			linear-gradient(
-				rgba(7, 12, 24, 0.85) 0%,
-				rgba(7, 12, 24, 0.5) 30%,
-				rgba(7, 12, 24, 0.2) 55%,
-				rgba(7, 12, 24, 0.6) 80%,
-				#070c18 100%
-			);
+			radial-gradient(48% 32% at 50% 24%, rgba(6, 11, 22, 0.6), transparent 100%),
+			linear-gradient(rgba(6, 11, 22, 0.55) 0%, transparent 30%, transparent 75%, #070c18 100%);
+	}
+
+	.grain {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0.07;
+		mix-blend-mode: overlay;
+	}
+
+	@media (max-width: 639px) {
+		.pitch {
+			top: 64%;
+			width: 170vw;
+		}
+
+		.stand,
+		.crowd {
+			top: 34%;
+			height: 31%;
+		}
+
+		.rig {
+			grid-template-columns: repeat(4, 6px);
+			gap: 4px;
+		}
+
+		.rig i {
+			width: 6px;
+			height: 6px;
+		}
 	}
 
 	/* ---------- Layout ---------- */
@@ -584,81 +732,14 @@
 		font-size: 1.25em;
 	}
 
-	/* Champion cards: the same card in solid mint */
-	.mlcard-champ {
-		background: #070c18;
-	}
-
-	.mlcard-champ .mlcard-in {
-		align-items: center;
-		background: var(--ml-mint);
-		color: var(--ml-mint-ink);
-		text-align: center;
-	}
-
-	.mlcard-champ .mc-top {
-		align-self: stretch;
-	}
-
-	.mlcard-champ .mc-logo {
-		filter: brightness(0);
-		opacity: 0.8;
-	}
-
-	.mlcard-champ .mc-gw {
-		color: var(--ml-mint-ink);
-	}
-
-	.mc-crown {
-		display: grid;
-		width: 4.4em;
-		height: 4.4em;
-		place-items: center;
-		margin-top: 1.3em;
-		background: #070c18;
-		color: var(--ml-mint);
-		clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-	}
-
-	.mc-count {
-		font-size: 2em;
-		width: 2.2em;
-		height: 2.2em;
-		margin-top: 0.65em;
-	}
-
-	.mc-role {
-		margin-top: 1em;
-		font-size: 0.85em;
-		font-weight: 800;
-	}
-
-	.mc-name {
-		margin-top: 0.15em;
-		max-width: 100%;
-		overflow: hidden;
-		padding-inline: 0.4em;
-		font-size: 2.6em;
-		line-height: 1;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.mc-titles {
-		margin-top: 0.35em;
-		font-size: 0.85em;
-		font-weight: 700;
-	}
-
-	.mlcard-champ .mc-foot {
-		align-self: stretch;
-		margin-top: auto;
-		background: #070c18;
-		color: var(--ml-mint);
+	/* The Hall of Fame cards bring their own shadow */
+	.deal-champ-1,
+	.deal-champ-2 {
+		filter: none;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.photo img,
+		.pitch,
 		.deal {
 			animation: none;
 		}
