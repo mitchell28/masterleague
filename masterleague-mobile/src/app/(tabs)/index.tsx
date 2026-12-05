@@ -17,6 +17,7 @@ import { StandingStrip } from '@/components/home/standing-strip';
 import { SectionHeader } from '@/components/home/section-header';
 import { LoadError, OfflineEmpty, waitingOffline } from '@/components/load-error';
 import { MatchCard, MATCH_CARD_HEIGHT } from '@/components/match/match-card';
+import { NotPickedRow } from '@/components/match/not-picked-row';
 import { OfflineBanner } from '@/components/offline-banner';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { AppBackdrop } from '@/components/shaders/app-backdrop';
@@ -133,7 +134,10 @@ export default function Home() {
 							<SectionHeader title="Up next" onSeeAll={() => router.push('/predict')} />
 							<View className="gap-5">
 								{upNext.map((f) => (
-									<MatchCard key={f.id} fixture={f} prediction={pick(f.id)} onPredictionChange={gw.edit(f)} />
+									<View key={f.id} className="gap-2">
+										<MatchCard fixture={f} prediction={pick(f.id)} onPredictionChange={gw.edit(f)} />
+										<NotPickedRow fixture={f} prediction={pick(f.id)} onPredictionChange={gw.edit(f)} />
+									</View>
 								))}
 							</View>
 						</Animated.View>

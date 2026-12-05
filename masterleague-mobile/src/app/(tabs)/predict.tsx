@@ -16,6 +16,7 @@ import { useUniwind } from 'uniwind';
 import { SectionHeader } from '@/components/home/section-header';
 import { LoadError, OfflineEmpty, waitingOffline } from '@/components/load-error';
 import { MatchCard, MATCH_CARD_HEIGHT } from '@/components/match/match-card';
+import { NotPickedRow } from '@/components/match/not-picked-row';
 import { NativeButton } from '@/components/native-button';
 import { OfflineBanner } from '@/components/offline-banner';
 import { StepProgress } from '@/components/onboarding/step-progress';
@@ -181,9 +182,11 @@ export default function Predict() {
 								<View className="gap-5">
 									{group.fixtures.map((f) => {
 										const delay = (position.get(f.id) ?? 0) * 60 + 100;
+										const onChange = gw.edit(f);
 										return (
-											<Animated.View key={f.id} entering={reduceMotion ? undefined : riseIn(delay, 14)}>
-												<MatchCard fixture={f} prediction={pick(f.id)} onPredictionChange={gw.edit(f)} />
+											<Animated.View key={f.id} entering={reduceMotion ? undefined : riseIn(delay, 14)} className="gap-2">
+												<MatchCard fixture={f} prediction={pick(f.id)} onPredictionChange={onChange} />
+												<NotPickedRow fixture={f} prediction={pick(f.id)} onPredictionChange={onChange} />
 											</Animated.View>
 										);
 									})}
