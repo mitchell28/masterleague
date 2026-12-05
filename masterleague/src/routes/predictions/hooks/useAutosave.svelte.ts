@@ -32,9 +32,10 @@ function writeStored(value: Stored) {
 }
 
 /**
- * Saves predictions as they change, replacing the old Save button. Only the matches that changed
- * are sent, so one match locking can't block the others. Changes made while a save is in flight
- * are queued and sent straight after it.
+ * Saves predictions as they change. Only the matches that changed are sent, so one match locking
+ * can't block the others. Changes made while a save is in flight are queued and sent straight
+ * after it. The page's Save button calls `flush` to send what's waiting now instead of after the
+ * short delay.
  *
  * Leaving or reloading the page straight after a change: anything not yet confirmed is sent with
  * a keepalive request, which the browser finishes after the page has gone, and is also kept in
@@ -268,6 +269,14 @@ export function useAutosave(opts: {
 		isPending: (id: string) => pending.has(id) || sending.has(id),
 		get status() {
 			return status;
+		},
+		/** Changed picks not sent yet: waiting out the delay, or kept after a failed save. */
+		get unsaved() {
+			return pending.size;
+		},
+		/** A save request is on its way. */
+		get sending() {
+			return sending.size > 0;
 		}
 	};
 }

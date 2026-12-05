@@ -54,7 +54,7 @@
 		manualRefresh
 	} = usePredictions(initialData, initialForm);
 
-	// Predictions save as they change; there is no Save button
+	// Predictions save as they change; the Save button below sends them straight away
 	const autosave = useAutosave({
 		values: () => predictionsState.predictionValues,
 		week: () => predictionsInfo.weekParam,
@@ -100,6 +100,30 @@
 			});
 		}
 	});
+
+	let canPredictAny = $derived(
+		!predictionsInfo.isPastWeek && predictionsState.fixtures.some((f) => f.canPredict)
+	);
+
+	let saveLabel = $derived(
+		autosave.sending
+			? 'SAVING...'
+			: autosave.unsaved
+				? `SAVE ${autosave.unsaved} ${autosave.unsaved === 1 ? 'PREDICTION' : 'PREDICTIONS'}`
+				: predictionsState.fixtures.some((f) => f.canPredict && autosave.isSaved(f.id))
+					? 'ALL SAVED'
+					: 'SAVE PREDICTIONS'
+	);
+
+	/** The Save button: send waiting changes now rather than after the autosave delay. */
+	async function saveNow() {
+		const count = autosave.unsaved;
+		await autosave.flush();
+		// Failures already show their own toast
+		if (autosave.status === 'saved') {
+			toast.success(count === 1 ? 'Prediction saved' : `${count} predictions saved`);
+		}
+	}
 
 	let unpickedCount = $derived(
 		predictionsState.fixtures.filter(
@@ -252,7 +276,7 @@
 	<!-- Main predictions form -->
 	<div class="my-8 w-full">
 		<div class="space-y-6">
-			{#if !predictionsInfo.isPastWeek && predictionsState.fixtures.some((f) => f.canPredict)}
+			{#if canPredictAny}
 				<div
 					class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300"
 					aria-live="polite"
@@ -261,7 +285,11 @@
 						{#if autosave.status === 'saving'}
 							Saving…
 						{:else if autosave.status === 'error'}
-							<span class="text-red-400">Couldn't save. Change a score to try again.</span>
+							<span class="text-red-400">
+								Couldn't save. {autosave.unsaved
+									? 'Press Save to try again.'
+									: 'Change a score to try again.'}
+							</span>
 						{:else if autosave.status === 'saved'}
 							<span class="text-accent">All changes saved</span>
 						{:else}
@@ -311,6 +339,19 @@
 					</div>
 				{/each}
 			</div>
+
+			{#if canPredictAny}
+				<div class="mt-8 flex justify-end">
+					<button
+						type="button"
+						class="bg-accent hover:bg-accent/80 font-display focus-visible:outline-accent px-8 py-3 font-medium text-black focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+						disabled={autosave.unsaved === 0 || autosave.sending}
+						onclick={saveNow}
+					>
+						{saveLabel}
+					</button>
+				</div>
+			{/if}
 
 			{#if predictionsInfo.isPastWeek}
 				<div class="relative mt-8">
