@@ -20,7 +20,7 @@ email invites) goes through Beta App Review, so the items marked **(external)** 
 - [ ] **Commit the mobile work** so the EAS build contains it. EAS uploads the git working tree.
 - [x] **Apple and Google buttons** are hidden behind `FEATURES.socialSignIn` in `src/constants/features.ts`. Turn them back on once the server has both providers (Google needs Sign in with Apple too, Guideline 4.8).
 - [x] **Paywall and "Start a league"** are hidden behind `FEATURES.leaguePro`: no Pro row in Settings, no "Start a league" choice in onboarding, and `/paywall` redirects home. Turn it on once RevenueCat, App Store products and a create-league API exist (Guideline 3.1.1).
-- [x] **Privacy Policy and Terms** are at `masterleague.app/privacy` and `/terms` (live once deployed), linked from the website footer, the sign-in screen and Settings → About. Check the wording, and that `hello@masterleague.app` (in `LegalPage.svelte`) receives mail.
+- [x] **Privacy Policy and Terms** are at `masterleague.app/privacy` and `/terms` (live once deployed), written for players worldwide (GDPR/UK, US state laws incl. CCPA, Canada, Australia/NZ, Brazil) with Apple's required EULA terms. Linked from the website footer, the sign-in screen and Settings → About. Before release: set `OPERATOR` (your legal name or company) and check `CONTACT_EMAIL` in `LegalPage.svelte`; make the nightly backup emails auto-delete after 90 days (the policy promises it); have a lawyer review if you can.
 
 ## App Store Connect and Apple Developer (your accounts)
 

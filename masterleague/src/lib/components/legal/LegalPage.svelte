@@ -1,4 +1,12 @@
 <script lang="ts" module>
+	/**
+	 * Who runs Master League. Privacy law (GDPR Art. 13, CCPA and others) requires the real legal
+	 * name of the person or company responsible: set OPERATOR to that, e.g. "Jane Smith, trading as
+	 * Master League" or "Master League Limited".
+	 */
+	export const OPERATOR = 'Master League';
+	/** Where the operator is based, for the "who we are" and governing-law sections. */
+	export const OPERATOR_COUNTRY = 'New Zealand';
 	/** Where privacy requests and questions go. Shown on both legal pages. */
 	export const CONTACT_EMAIL = 'hello@masterleague.app';
 	/** When either page last changed in substance. Update with the text. */
@@ -73,6 +81,37 @@
 
 	.legal-body :global(li + li) {
 		margin-top: 8px;
+	}
+
+	.legal-body :global(h3) {
+		margin-top: 32px;
+		font-size: 18px;
+		line-height: 1.2;
+		text-transform: none;
+		letter-spacing: 0;
+	}
+
+	.legal-body :global(h2[id]),
+	.legal-body :global(h3[id]) {
+		scroll-margin-top: 96px;
+	}
+
+	.legal-body :global(.toc) {
+		margin-top: 32px;
+		padding: 20px 24px;
+		border-radius: 16px;
+		background: var(--ml-glass);
+	}
+
+	.legal-body :global(.toc ol) {
+		margin-top: 8px;
+		padding-left: 1.25em;
+		list-style: decimal;
+		color: var(--ml-soft);
+	}
+
+	.legal-body :global(.toc li + li) {
+		margin-top: 4px;
 	}
 
 	.legal-body :global(strong) {

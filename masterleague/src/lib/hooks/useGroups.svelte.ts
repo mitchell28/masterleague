@@ -13,7 +13,8 @@ export interface OrganizationWithMembers {
 		user: {
 			id: string;
 			name: string;
-			email: string;
+			/** Null unless it's yours, or you're a site admin or run this (private) league. */
+			email: string | null;
 		};
 	})[];
 	subscription?: any; // TODO: Add proper subscription type

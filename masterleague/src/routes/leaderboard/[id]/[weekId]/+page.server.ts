@@ -63,10 +63,10 @@ export const load = (async ({ params, locals }) => {
 	// Get user information
 	const userResult = await db.query.user.findFirst({
 		where: and(eq(user.id, userId), or(eq(user.banned, false), isNull(user.banned))),
+		// Never the email: any signed-in player can open this page for any other player.
 		columns: {
 			id: true,
-			name: true,
-			email: true
+			name: true
 		}
 	});
 
@@ -335,8 +335,8 @@ export const load = (async ({ params, locals }) => {
 				fixture,
 				prediction: displayPrediction,
 				homeTeam,
-				// Add metadata for the frontend to show appropriate messages
-				originalPrediction: prediction, // Keep track if there was a prediction
+				// Whether another player's pick exists but is hidden until kickoff. The pick itself
+				// never leaves the server before then.
 				isHidden: !isViewingOwnProfile && prediction && displayPrediction === null
 			};
 		});
@@ -444,8 +444,7 @@ export const load = (async ({ params, locals }) => {
 		return {
 			leaderboardUser: {
 				id: userResult.id,
-				name: userResult.name,
-				email: userResult.email
+				name: userResult.name
 			},
 			stats,
 			weekData: {
@@ -543,8 +542,7 @@ export const load = (async ({ params, locals }) => {
 		return {
 			leaderboardUser: {
 				id: userResult.id,
-				name: userResult.name,
-				email: userResult.email
+				name: userResult.name
 			},
 			stats,
 			weekData: {

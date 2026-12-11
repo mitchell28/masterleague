@@ -1,10 +1,17 @@
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { betterAuthOptions } from './betterauth-options';
 import { assignUserToDefaultOrganization } from './organization-utils';
 import { addUserToLeagueTable } from '$lib/server/utils/league-utils';
 import { areSignupsEnabled } from '$lib/server/site-settings';
 import { profileProblem } from './profile-limits';
+
+/** Better Auth organization endpoints that list other people's email addresses. */
+const MEMBER_LIST_PATHS = new Set([
+	'/organization/get-full-organization',
+	'/organization/list-members',
+	'/organization/list-invitations'
+]);
 
 // Create and export the auth instance with hooks
 export const auth = betterAuth({
@@ -14,6 +21,15 @@ export const auth = betterAuth({
 		// The admin "sign-ups closed" switch has to hold for every caller of Better Auth's sign-up
 		// endpoint (the website's form action, the phone app, or a direct POST), not just the web form.
 		before: createAuthMiddleware(async (ctx) => {
+			// Better Auth's own league read endpoints return every member's (or invitee's) email to any
+			// member. Every player is in the main league, so that would hand anyone the whole player
+			// base's emails. Nothing outside the admin pages needs them: admins only.
+			if (MEMBER_LIST_PATHS.has(ctx.path)) {
+				const session = await getSessionFromCtx(ctx);
+				if ((session?.user as { role?: string } | undefined)?.role !== 'admin') {
+					throw new APIError('FORBIDDEN', { message: 'Not available' });
+				}
+			}
 			if (ctx.path === '/sign-up/email' && !(await areSignupsEnabled())) {
 				throw new APIError('FORBIDDEN', {
 					code: 'SIGNUPS_CLOSED',

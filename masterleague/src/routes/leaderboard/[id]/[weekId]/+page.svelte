@@ -9,7 +9,6 @@
 			leaderboardUser: {
 				id: string;
 				name: string;
-				email: string;
 			};
 			stats: {
 				totalPredictions: number;
@@ -43,13 +42,6 @@
 						shortName: string;
 						logo: string | null;
 					};
-					originalPrediction?: {
-						id: string;
-						predictedHomeScore: number;
-						predictedAwayScore: number;
-						totalPoints: number | null;
-						updatedAt: string;
-					} | null;
 					isHidden?: boolean;
 				}>;
 			};
@@ -198,7 +190,7 @@
 	<div class="overflow-hidden border-b-4 border-b-slate-600 bg-slate-900">
 		<!-- Mobile Card View (visible on small screens) -->
 		<div class="block sm:hidden">
-			{#each data.weekData.predictions as { prediction, fixture, homeTeam, originalPrediction, isHidden }}
+			{#each data.weekData.predictions as { prediction, fixture, homeTeam, isHidden }}
 				<div
 					class="border-b border-slate-700/50 p-5 transition-all duration-200 last:border-b-0 hover:border-slate-600/50 hover:bg-slate-800/50"
 				>
