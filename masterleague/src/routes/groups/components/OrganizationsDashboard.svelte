@@ -381,7 +381,9 @@
 							<div class="flex items-center justify-between bg-slate-900/50 p-3">
 								<div>
 									<p class="text-sm font-medium text-white">{membership.user.name}</p>
-									<p class="text-xs text-slate-400">{membership.user.email}</p>
+									{#if membership.user.email}
+										<p class="text-xs text-slate-400">{membership.user.email}</p>
+									{/if}
 								</div>
 								<div class="flex items-center gap-2">
 									<span class="bg-slate-700/80 px-2 py-1 text-xs font-medium text-slate-300">

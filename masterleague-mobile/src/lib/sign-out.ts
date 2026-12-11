@@ -1,6 +1,8 @@
 import { Alert } from 'react-native';
 
+import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
+import { haptics } from '@/lib/haptics';
 import { forgetQueryCache } from '@/lib/query-client';
 import { useAppStore } from '@/stores/app';
 import { usePredictions } from '@/stores/predictions';
@@ -49,6 +51,40 @@ export function confirmSignOut() {
 		[
 			{ text: 'Stay signed in', style: 'cancel' },
 			{ text: 'Sign out anyway', style: 'destructive', onPress: () => void signOut() },
+		]
+	);
+}
+
+/**
+ * Deletes the account on the server (DELETE /api/app/me: predictions, league rows, invites, leagues
+ * only this player was in), then forgets everything on the phone exactly as signing out does.
+ * Apple requires account deletion inside the app (App Store Review Guideline 5.1.1(v)). Throws the
+ * server's message if it fails, and then nothing on the phone has changed.
+ */
+export async function deleteAccount() {
+	await api<{ deleted: true }>('/api/app/me', { method: 'DELETE' });
+	await signOut();
+}
+
+/** Delete account from Settings: one clear warning, then delete. A failure is shown, not swallowed. */
+export function confirmDeleteAccount() {
+	Alert.alert(
+		'Delete your account?',
+		'This permanently deletes your account, your predictions and your place in every league. Leagues only you are in are deleted too. This can’t be undone.',
+		[
+			{ text: 'Cancel', style: 'cancel' },
+			{
+				text: 'Delete account',
+				style: 'destructive',
+				onPress: () =>
+					void deleteAccount().then(
+						() => haptics.success(),
+						(error: unknown) => {
+							haptics.warning();
+							Alert.alert('Couldn’t delete your account', error instanceof Error ? error.message : 'Please try again.');
+						}
+					),
+			},
 		]
 	);
 }

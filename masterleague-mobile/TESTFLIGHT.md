@@ -15,12 +15,12 @@ email invites) goes through Beta App Review, so the items marked **(external)** 
 
 ## Blockers: fix before the first build
 
-- [ ] **App icon is still the Expo template.** Replace `assets/expo.icon` (Icon Composer file, used on iOS) and `assets/images/icon.png` (1024×1024). The brand mark is in `assets/brand/masterleague.svg`. Also check the Android icons in `assets/images/android-icon-*`.
-- [ ] **Deploy the backend first.** The release app talks to production. These backend changes are uncommitted: `PUT /api/app/predictions` returns `fixtureIds` on 404/409, `/api/app/gameweek` returns 404 for unknown weeks, and the profile limits. Autosave depends on the `fixtureIds` responses. Commit, push (`main` is also 2 commits ahead of `origin`) and confirm the Vercel deploy.
-- [ ] **Commit the mobile work** (offline layer, tests, Maestro flows) so the EAS build contains it. EAS uploads the git working tree.
-- [ ] **Apple and Google buttons are placeholders.** On the sign-in screen they only show "sign-in is coming". **(external)** Beta App Review rejects visible features that don't work (Guideline 2.1). Hide both for now, or build them. If Google ships, Sign in with Apple must ship too (Guideline 4.8).
-- [ ] **The paywall is a mock.** It shows $19.99/month and $199.99/year, but the trial button just moves on and "Restore purchases · Terms · Privacy" are plain text. It opens from the reminders onboarding step and from Settings. **(external)** Hide it, or wire up RevenueCat and App Store in-app purchases (Guideline 3.1.1).
-- [ ] **No Privacy Policy or Terms pages.** `masterleague.app/privacy` and `/terms` both return 404. **(external)** TestFlight's Test Information requires a privacy policy URL. Publish both pages, then make the sign-in footer (`src/app/(onboarding)/sign-in.tsx:304`) link to them.
+- [x] **App icon.** Built from the website's crown mark on the app navy: `assets/images/icon.png` (1024, opaque, now also the iOS icon), splash and Android icons. The template `assets/expo.icon` is gone. `assets/brand/make-icons.py` regenerates them. Swap in designer artwork whenever you have it.
+- [ ] **Deploy the backend first.** The release app talks to production. It now also needs `DELETE /api/app/me` (account deletion) and the `/privacy` and `/terms` pages. Push and confirm the Vercel deploy.
+- [ ] **Commit the mobile work** so the EAS build contains it. EAS uploads the git working tree.
+- [x] **Apple and Google buttons** are hidden behind `FEATURES.socialSignIn` in `src/constants/features.ts`. Turn them back on once the server has both providers (Google needs Sign in with Apple too, Guideline 4.8).
+- [x] **Paywall and "Start a league"** are hidden behind `FEATURES.leaguePro`: no Pro row in Settings, no "Start a league" choice in onboarding, and `/paywall` redirects home. Turn it on once RevenueCat, App Store products and a create-league API exist (Guideline 3.1.1).
+- [x] **Privacy Policy and Terms** are at `masterleague.app/privacy` and `/terms` (live once deployed), written for players worldwide (GDPR/UK, US state laws incl. CCPA, Canada, Australia/NZ, Brazil) with Apple's required EULA terms. Linked from the website footer, the sign-in screen and Settings → About. Before release: set `OPERATOR` (your legal name or company) and check `CONTACT_EMAIL` in `LegalPage.svelte`; make the nightly backup emails auto-delete after 90 days (the policy promises it); have a lawyer review if you can.
 
 ## App Store Connect and Apple Developer (your accounts)
 
@@ -60,7 +60,7 @@ Run on the TestFlight build itself, against production.
 
 ## Before App Store release (not needed for TestFlight)
 
-- [ ] **Account deletion in the app** (Guideline 5.1.1(v)). Settings has sign out only. Needs a backend endpoint as well as the UI.
+- [x] **Account deletion in the app** (Guideline 5.1.1(v)): Settings → Delete account calls `DELETE /api/app/me`, which deletes predictions, table rows, invites and solo leagues, hands owned leagues to another member, and deletes the Stripe customer.
 - [ ] App Privacy answers (nutrition labels) in App Store Connect: email, name, user ID, predictions.
 - [ ] Screenshots (6.9" and 6.5"), description, keywords, support URL, age rating.
 - [ ] Real in-app purchases (RevenueCat) and a working "Restore purchases".

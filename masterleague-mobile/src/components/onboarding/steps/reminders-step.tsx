@@ -16,6 +16,7 @@ import Animated, { type EntryExitAnimationFunction, useReducedMotion, withDelay,
 import { GlassBox, short, useNow } from '@/components/home/hero-kit';
 import { OnboardingShell } from '@/components/onboarding/onboarding-shell';
 import { Text } from '@/components/ui/text';
+import { FEATURES } from '@/constants/features';
 import { STEP_COPY } from '@/constants/onboarding';
 import { haptics } from '@/lib/haptics';
 import { EASE } from '@/lib/motion';
@@ -63,7 +64,7 @@ export function RemindersStep() {
 
 	// Only someone starting a league sees the paywall; everyone else goes straight to 'You're in'.
 	const leagueChoice = useAppStore((s) => s.answers.leagueChoice);
-	const toNext = () => router.push(leagueChoice === 'start' ? '/paywall' : '/ready');
+	const toNext = () => router.push(FEATURES.leaguePro && leagueChoice === 'start' ? '/paywall' : '/ready');
 
 	return (
 		<OnboardingShell

@@ -8,7 +8,7 @@
     "scheme": "masterleague",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "app.masterleague.mobile",
       "supportsTablet": false,
       "config": {
@@ -37,7 +37,7 @@
         {
           "backgroundColor": "#141B2D",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 100
         }
       ],
       "expo-secure-store",

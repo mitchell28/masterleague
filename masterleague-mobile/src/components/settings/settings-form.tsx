@@ -1,13 +1,15 @@
-/** Android and web settings: leagues, Pro, account, and (in development) replaying onboarding. iOS uses the native form. */
+/** Android and web settings: leagues, Pro (when on), account (sign out, delete), about, and (in development) replaying onboarding. iOS uses the native form. */
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { FEATURES } from '@/constants/features';
 import type { AppLeague } from '@/lib/api-types';
-import { authClient } from '@/lib/auth-client';
+import { API_URL, authClient } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
-import { confirmSignOut } from '@/lib/sign-out';
+import { confirmDeleteAccount, confirmSignOut } from '@/lib/sign-out';
 import { useInk } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useAppStore, type ThemePreference } from '@/stores/app';
@@ -48,12 +50,14 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 				</View>
 			) : null}
 
-			<View className="gap-3">
-				<Heading>Master League Pro</Heading>
-				<Button variant="outline" size="pill" onPress={() => router.push('/paywall')}>
-					<Text>Start your own league</Text>
-				</Button>
-			</View>
+			{FEATURES.leaguePro ? (
+				<View className="gap-3">
+					<Heading>Master League Pro</Heading>
+					<Button variant="outline" size="pill" onPress={() => router.push('/paywall')}>
+						<Text>Start your own league</Text>
+					</Button>
+				</View>
+			) : null}
 
 			<View className="gap-3">
 				<Heading>Appearance</Heading>
@@ -90,6 +94,26 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 					}}
 				>
 					<Text>Sign out</Text>
+				</Button>
+				<Button
+					variant="outline"
+					size="pill"
+					onPress={() => {
+						haptics.press();
+						confirmDeleteAccount();
+					}}
+				>
+					<Text className="text-destructive">Delete account</Text>
+				</Button>
+			</View>
+
+			<View className="gap-3">
+				<Heading>About</Heading>
+				<Button variant="outline" size="pill" onPress={() => void WebBrowser.openBrowserAsync(`${API_URL}/privacy`)}>
+					<Text>Privacy Policy</Text>
+				</Button>
+				<Button variant="outline" size="pill" onPress={() => void WebBrowser.openBrowserAsync(`${API_URL}/terms`)}>
+					<Text>Terms of Service</Text>
 				</Button>
 			</View>
 

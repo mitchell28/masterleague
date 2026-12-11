@@ -2,7 +2,8 @@
  * Account screen: sign up (from "Get started") or sign in (from "I already have an account"), with a
  * link to switch, like the website. Same moving backdrop and top logo as the welcome screen.
  *  - Email + password form (React Hook Form + Zod, same rules as masterleague.app), then
- *    "or", then Apple and Google as native SwiftUI capsules (not offered by the server yet).
+ *    "or", then Apple and Google as native SwiftUI capsules (behind FEATURES.socialSignIn, off
+ *    until the server offers them).
  * Real accounts on masterleague.app's Better Auth, in the website's order: create the account, email
  * a 6-digit code (the verify screen), then sign in. An unverified sign-in goes to the code too.
  */
@@ -23,6 +24,7 @@ import { NativeButton, NativeIconButton } from '@/components/native-button';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { Backdrop } from '@/components/shaders/backdrop';
 import { Text } from '@/components/ui/text';
+import { FEATURES } from '@/constants/features';
 import { LOGO_SIZE } from '@/constants/onboarding';
 import { API_URL, authClient, authErrorMessage } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
@@ -289,19 +291,31 @@ export default function AccountScreen() {
 								onPress={() => void submitOnce()}
 							/>
 
-							<View className="flex-row items-center gap-3" accessibilityElementsHidden>
-								<View className="h-px flex-1 bg-white/15" />
-								<Text className="text-[13px] text-white/55">or</Text>
-								<View className="h-px flex-1 bg-white/15" />
-							</View>
+							{FEATURES.socialSignIn ? (
+								<>
+									<View className="flex-row items-center gap-3" accessibilityElementsHidden>
+										<View className="h-px flex-1 bg-white/15" />
+										<Text className="text-[13px] text-white/55">or</Text>
+										<View className="h-px flex-1 bg-white/15" />
+									</View>
 
-							<View className="gap-2.5">
-								<AppleButton onPress={() => socialSoon('Apple')} />
-								<GoogleButton onPress={() => socialSoon('Google')} />
-							</View>
+									<View className="gap-2.5">
+										<AppleButton onPress={() => socialSoon('Apple')} />
+										<GoogleButton onPress={() => socialSoon('Google')} />
+									</View>
+								</>
+							) : null}
 
 							<Text className="px-4 text-center text-[12px] leading-[17px] text-white/50">
-								By continuing you agree to the Terms of Service and Privacy Policy.
+								By continuing you agree to the{' '}
+								<Text accessibilityRole="link" className="text-[12px] text-white/80 underline" onPress={() => void WebBrowser.openBrowserAsync(`${API_URL}/terms`)}>
+									Terms of Service
+								</Text>{' '}
+								and{' '}
+								<Text accessibilityRole="link" className="text-[12px] text-white/80 underline" onPress={() => void WebBrowser.openBrowserAsync(`${API_URL}/privacy`)}>
+									Privacy Policy
+								</Text>
+								.
 							</Text>
 						</Animated.View>
 					</ScrollView>

@@ -19,21 +19,26 @@ import { Text } from '@/components/ui/text';
 import { STEP_COPY } from '@/constants/onboarding';
 import { haptics } from '@/lib/haptics';
 import { EASE, riseIn } from '@/lib/motion';
+import { FEATURES } from '@/constants/features';
 import { inviteIdFrom, useInvite } from '@/lib/queries';
 import { brand } from '@/lib/theme';
 import { useAppStore, type LeagueChoice } from '@/stores/app';
 
-const CHOICES: { value: LeagueChoice; title: string; detail: string; Icon: LucideIcon }[] = [
+const ALL_CHOICES: { value: LeagueChoice; title: string; detail: string; Icon: LucideIcon }[] = [
 	{ value: 'main', title: 'Just the Master League', detail: 'One big table with everyone who plays', Icon: Trophy },
 	{ value: 'invite', title: 'I’ve got an invite', detail: 'Paste the link a mate sent you', Icon: Mail },
 	{ value: 'start', title: 'Start a league with mates', detail: 'Up to 25 mates · free for 14 days', Icon: Plus },
 ];
+// 'Start a league' waits for in-app purchases (constants/features.ts).
+const CHOICES = ALL_CHOICES.filter((option) => option.value !== 'start' || FEATURES.leaguePro);
 
 export function LeagueStep() {
 	const reduceMotion = useReducedMotion();
 	const answers = useAppStore((s) => s.answers);
 	const setAnswer = useAppStore((s) => s.setAnswer);
-	const [choice, setChoice] = useState<LeagueChoice>(answers.leagueChoice ?? (answers.inviteToken ? 'invite' : 'main'));
+	const [choice, setChoice] = useState<LeagueChoice>(
+		answers.leagueChoice && CHOICES.some((c) => c.value === answers.leagueChoice) ? answers.leagueChoice : answers.inviteToken ? 'invite' : 'main'
+	);
 	const [inviteText, setInviteText] = useState(answers.inviteToken ?? '');
 	const inviteId = choice === 'invite' ? inviteIdFrom(inviteText) : null;
 	const invite = useInvite(inviteId);

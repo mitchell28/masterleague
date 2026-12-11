@@ -1,6 +1,7 @@
 /**
  * Native SwiftUI settings (Expo UI Form), like the iOS Settings app, over the app's green scene:
- * your leagues (each opens its table), deadline reminders, Master League Pro, account and about.
+ * your leagues (each opens its table), deadline reminders, Master League Pro (when switched on in
+ * constants/features.ts), account (sign out, delete account) and about (version, privacy, terms).
  * The reminders switch shows the real notification permission. Switching it on asks iOS (or opens
  * Settings if iOS won't ask again) and plans the next reminder. iOS only lets you turn it off in
  * Settings, so switching it off goes there. Replay onboarding is for development builds only.
@@ -25,15 +26,17 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import * as Notifications from 'expo-notifications';
 import { router, useFocusEffect } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 import { useUniwind } from 'uniwind';
 
+import { FEATURES } from '@/constants/features';
 import type { AppLeague } from '@/lib/api-types';
-import { authClient } from '@/lib/auth-client';
+import { API_URL, authClient } from '@/lib/auth-client';
 import { haptics } from '@/lib/haptics';
 import { planDeadlineReminder } from '@/lib/reminders';
-import { confirmSignOut } from '@/lib/sign-out';
+import { confirmDeleteAccount, confirmSignOut } from '@/lib/sign-out';
 import { ink } from '@/lib/theme';
 import { useGameweekView } from '@/lib/use-gameweek-view';
 import { useAppStore, type ThemePreference } from '@/stores/app';
@@ -125,6 +128,7 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 					/>
 				</Section>
 
+				{FEATURES.leaguePro ? (
 				<Section title="Master League Pro" footer={<Text>Run your own league with up to 25 mates. Free for 14 days.</Text>}>
 					<Button
 						modifiers={[row, accessibilityIdentifier('settings-pro')]}
@@ -141,6 +145,7 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 						</HStack>
 					</Button>
 				</Section>
+				) : null}
 
 				<Section title="Appearance">
 					<Picker<ThemePreference>
@@ -182,6 +187,19 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 							<Text modifiers={[foregroundStyle(RED)]}>Sign out</Text>
 						</HStack>
 					</Button>
+					<Button
+						modifiers={[row, tint(RED), accessibilityIdentifier('settings-delete-account')]}
+						role="destructive"
+						onPress={() => {
+							haptics.press();
+							confirmDeleteAccount();
+						}}
+					>
+						<HStack spacing={12}>
+							<Image systemName="trash" size={16} color={RED} modifiers={[decorative]} />
+							<Text modifiers={[foregroundStyle(RED)]}>Delete account</Text>
+						</HStack>
+					</Button>
 				</Section>
 
 				{__DEV__ ? (
@@ -206,6 +224,28 @@ export function SettingsForm({ leagues }: { leagues: AppLeague[] }) {
 							{Constants.expoConfig?.version ?? '1.0.0'}
 						</Text>
 					</LabeledContent>
+					{(
+						[
+							['Privacy Policy', '/privacy', 'hand.raised'],
+							['Terms of Service', '/terms', 'doc.text'],
+						] as const
+					).map(([label, path, symbol]) => (
+						<Button
+							key={path}
+							modifiers={[row, accessibilityIdentifier(`settings-${path.slice(1)}`)]}
+							onPress={() => {
+								haptics.tap();
+								void WebBrowser.openBrowserAsync(`${API_URL}${path}`);
+							}}
+						>
+							<HStack spacing={12}>
+								<Image systemName={symbol} size={16} color={c.accent} modifiers={[decorative]} />
+								<Text modifiers={[foregroundStyle(c.text)]}>{label}</Text>
+								<Spacer />
+								<Image systemName="arrow.up.right" size={13} color={c.faint} modifiers={[decorative]} />
+							</HStack>
+						</Button>
+					))}
 				</Section>
 			</Form>
 		</Host>

@@ -40,6 +40,7 @@
 	</div>
 	<div class="ml-frame footer-base">
 		<p>© {firstSeason}–{year} Master League</p>
+		<p class="footer-legal"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
 	</div>
 </footer>
 
@@ -109,5 +110,17 @@
 		box-shadow: inset 0 1px 0 var(--ml-divider);
 		font-size: 14px;
 		color: var(--ml-faint);
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 8px 24px;
+	}
+
+	.footer-legal a {
+		color: var(--ml-soft);
+	}
+
+	.footer-legal a:hover {
+		color: var(--ml-text);
 	}
 </style>

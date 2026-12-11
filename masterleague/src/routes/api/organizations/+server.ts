@@ -21,9 +21,15 @@ export const GET: RequestHandler = async ({ locals }) => {
 			.innerJoin(organization, eq(member.organizationId, organization.id))
 			.where(eq(member.userId, locals.user.id));
 
-		// Get all members for each organization
+		// Get all members for each organization. Emails stay private: a player sees their own, and
+		// only a site admin or the owner/admin of a private league sees the other members' (the main
+		// league holds every player, so its member list would otherwise hand out everyone's email).
+		const isSiteAdmin = locals.user.role === 'admin';
 		const organizationsWithMembers = await Promise.all(
-			userOrganizations.map(async ({ organization: org }) => {
+			userOrganizations.map(async ({ organization: org, membership: mine }) => {
+				const seesEmails =
+					isSiteAdmin ||
+					(org.slug !== 'master-league' && ['owner', 'admin'].includes(mine.role));
 				const memberships = await db
 					.select({
 						id: member.id,
@@ -39,7 +45,14 @@ export const GET: RequestHandler = async ({ locals }) => {
 					})
 					.from(member)
 					.innerJoin(authUser, eq(member.userId, authUser.id))
-					.where(eq(member.organizationId, org.id));
+					.where(eq(member.organizationId, org.id))
+					.then((rows) =>
+						rows.map((row) =>
+							seesEmails || row.userId === locals.user!.id
+								? row
+								: { ...row, user: { ...row.user, email: null } }
+						)
+					);
 
 				return {
 					...org,
