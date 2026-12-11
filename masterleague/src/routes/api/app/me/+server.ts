@@ -1,10 +1,11 @@
-import { json } from '@sveltejs/kit';
+import { error, json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db, member, organization } from '$lib/server/db';
 import { CURRENT_SEASON } from '$lib/server/config/season';
 import { getLeaderboard } from '$lib/server/engine/shared/index';
 import { requireAppUser } from '$lib/server/app-api/guard';
 import type { AppLeague, AppMe } from '$lib/server/app-api/me';
+import { deleteAccount } from '$lib/server/app-api/delete-account';
 import type { RequestHandler } from './$types';
 
 /**
@@ -51,4 +52,17 @@ export const GET: RequestHandler = async ({ locals }) => {
 		leagues
 	};
 	return json(body);
+};
+
+/**
+ * DELETE /api/app/me
+ * Deletes the signed-in player's account and their data, from Settings → Delete account. Apple
+ * requires account deletion inside the app (Guideline 5.1.1(v)). Signed in is enough: an unverified
+ * account can be deleted too, so this doesn't use requireAppUser's verified-email rule.
+ */
+export const DELETE: RequestHandler = async ({ locals }) => {
+	const userId = locals.user?.id;
+	if (!userId) error(401, 'Sign in to continue');
+	await deleteAccount(userId);
+	return json({ deleted: true });
 };

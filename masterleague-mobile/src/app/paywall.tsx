@@ -6,7 +6,7 @@
  * Shown twice: at the end of onboarding (moving on goes to the 'You're in' finale) and from
  * Settings (moving on just closes it).
  */
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Bell, Check, Trophy, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,6 +19,7 @@ import { ScopedTheme } from 'uniwind';
 
 import { Glass, GLASS_RIM } from '@/components/glass';
 import { StepChapters } from '@/components/onboarding/step-progress';
+import { FEATURES as FLAGS } from '@/constants/features';
 import { journeyProgress, PROGRESS_INSET } from '@/constants/onboarding';
 import { GlassBox } from '@/components/home/hero-kit';
 import { NativeButton, NativeIconButton } from '@/components/native-button';
@@ -40,6 +41,8 @@ const FEATURES = ['Up to 25 mates in your league', 'Custom scoring rules', 'Adva
 
 /** Always on the dark green scene, like onboarding, even when the app is in light mode. */
 export default function PaywallScreen() {
+	// Off until real in-app purchases exist (constants/features.ts): a stray link lands on Home.
+	if (!FLAGS.leaguePro) return <Redirect href="/" />;
 	return (
 		<ScopedTheme theme="dark">
 			<StatusBar style="light" />

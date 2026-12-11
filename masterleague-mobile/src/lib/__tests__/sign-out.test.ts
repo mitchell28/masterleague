@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 
 import { authClient } from '@/lib/auth-client';
 import { queryClient } from '@/lib/query-client';
-import { confirmSignOut, signOut } from '@/lib/sign-out';
+import { confirmSignOut, deleteAccount, signOut } from '@/lib/sign-out';
 import { useAppStore } from '@/stores/app';
 import { usePredictions } from '@/stores/predictions';
 
@@ -41,6 +41,7 @@ jest.mock('@/lib/auth-client', () => {
 
 beforeAll(() => usePredictions.persist.rehydrate());
 beforeEach(() => {
+	jest.restoreAllMocks();
 	(authClient as unknown as { __reset: () => void }).__reset();
 	usePredictions.setState({ drafts: {}, status: 'idle' });
 });
@@ -91,4 +92,31 @@ test('with unsent picks it asks first, and only signs out if you say so', () => 
 	const buttons = alert.mock.calls[0]![2]!;
 	buttons.find((b) => b.style === 'destructive')!.onPress!();
 	expect(authClient.signOut).toHaveBeenCalledTimes(1);
+});
+
+describe('deleteAccount', () => {
+	const fetchMock = jest.fn();
+	beforeEach(() => {
+		fetchMock.mockReset();
+		global.fetch = fetchMock as unknown as typeof fetch;
+	});
+
+	test('asks the server to delete the account, then forgets everything on the phone', async () => {
+		fetchMock.mockResolvedValue({ ok: true, json: async () => ({ deleted: true }) });
+		usePredictions.getState().set('f1', { home: 1, away: 0 });
+
+		await deleteAccount();
+		expect(fetchMock).toHaveBeenCalledWith('http://test/api/app/me', expect.objectContaining({ method: 'DELETE' }));
+		expect(authClient.signOut).toHaveBeenCalledTimes(1);
+		expect(usePredictions.getState().drafts).toEqual({});
+	});
+
+	test('if the server refuses, nothing on the phone changes and the message comes through', async () => {
+		fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({ message: 'Try again later' }) });
+		usePredictions.getState().set('f1', { home: 1, away: 0 });
+
+		await expect(deleteAccount()).rejects.toThrow('Try again later');
+		expect(authClient.signOut).not.toHaveBeenCalled();
+		expect(Object.keys(usePredictions.getState().drafts)).toEqual(['f1']);
+	});
 });
